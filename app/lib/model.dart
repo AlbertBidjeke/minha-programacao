@@ -200,3 +200,16 @@ List<CalEvent> demoEvents() {
     ad('2026-12-28', '2026-12-31', 'Auditoria – Agrofruta', 'Petrolina – PE', 0xFFF6BF26),
   ].map(CalEvent.fromMap).toList());
 }
+
+/// Compromissos de um período (1 ou 2 meses) e o mapa dia → compromissos.
+({List<CalEvent> inRange, Map<String, List<CalEvent>> byDay}) periodData(List<CalEvent> evs, DateTime start, int months) {
+  final end = DateTime(start.year, start.month + months, 0);
+  final inRange = evs.where((e) => !e.lastDay.isBefore(start) && !e.startDay.isAfter(end)).toList();
+  final byDay = <String, List<CalEvent>>{};
+  for (final e in inRange) {
+    for (var d = e.startDay; !d.isAfter(e.lastDay); d = DateTime(d.year, d.month, d.day + 1)) {
+      (byDay[dayKey(d)] ??= []).add(e);
+    }
+  }
+  return (inRange: inRange, byDay: byDay);
+}

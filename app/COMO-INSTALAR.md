@@ -48,7 +48,8 @@ Renomeie para `Programacao.apk` e mande para ela pelo WhatsApp, ou pelo Google D
 - **Deslize** os calendários para os lados (ou use as setas) para trocar de mês.
 - Toque num **dia colorido** para ver o compromisso.
 - Toque no **cartão** para abrir no Google Agenda ou **escolher uma foto** da galeria. A foto vale para todos os eventos com o mesmo nome.
-- Botão de **compartilhar** (no topo, ao lado do ⋯): gera uma imagem da programação dos dois meses, igual à arte original, e manda pelo WhatsApp ou onde ela quiser.
+- Botão de **compartilhar** (no topo, ao lado do ⋯): gera uma imagem da programação e manda pelo WhatsApp ou onde ela quiser. Na própria tela dá para escolher **1 ou 2 meses** e a imagem **deitada** (igual à arte original) ou **em pé** (tamanho do Status do WhatsApp e dos Stories).
+- **⋯ → Personalizar o visual**: 5 temas de cores (Pôr do sol, Claro, Rosa, Oceano, Verde), mostrar 1 ou 2 meses, trocar o título, o subtítulo e as frases, e escolher o que aparece (próximo compromisso, legenda, resumo, frases). Tudo muda na hora e fica salvo.
 - No botão **⋯**: escolher quais agendas aparecem, ligar o resumo da semana, colocar o widget, mudar as frases e ver dicas.
 
 ### Widget na tela inicial
