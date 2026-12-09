@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+
+/* ---------------------------------------------------------------------------
+   Cores
+   --------------------------------------------------------------------------- */
+
+/// Cores de evento do Google Agenda → versão "pastel vibrante" da arte.
+const _googleToPretty = <int, int>{
+  0xFFD50000: 0xFFFF6B6B, // Tomate
+  0xFFE67C73: 0xFFF8A9C8, // Flamingo
+  0xFFF4511E: 0xFFFFA53A, // Tangerina
+  0xFFF6BF26: 0xFFFFD54A, // Banana
+  0xFF33B679: 0xFF7BD35A, // Sálvia
+  0xFF0B8043: 0xFF3FAE5A, // Manjericão
+  0xFF039BE5: 0xFF4FC3F7, // Pavão
+  0xFF3F51B5: 0xFF1565D8, // Mirtilo
+  0xFF7986CB: 0xFFA7A9F5, // Lavanda
+  0xFF8E24AA: 0xFFC79BF5, // Uva
+  0xFF616161: 0xFFB0B7C3, // Grafite
+};
+
+const palette = <Color>[
+  Color(0xFF1565D8), Color(0xFF7BD35A), Color(0xFFFFD54A), Color(0xFFC79BF5), Color(0xFFF8A9C8),
+  Color(0xFFFFA53A), Color(0xFF4FC3F7), Color(0xFFFF6B6B), Color(0xFF3FAE5A), Color(0xFFA7A9F5),
+];
+
+Color prettyColor(int argb) {
+  final c = Color(argb | 0xFF000000);
+  int? best;
+  double bestD = double.infinity;
+  for (final g in _googleToPretty.keys) {
+    final o = Color(g);
+    final d = (c.r - o.r) * (c.r - o.r) + (c.g - o.g) * (c.g - o.g) + (c.b - o.b) * (c.b - o.b);
+    if (d < bestD) { bestD = d; best = g; }
+  }
+  if (bestD < 0.03) return Color(_googleToPretty[best]!);
+  return Color.lerp(c, Colors.white, .15)!; // cor desconhecida: só clareia um pouco
+}
+
+Color textOn(Color c) => c.computeLuminance() < .38 ? Colors.white : const Color(0xFF111111);
+
+/* ---------------------------------------------------------------------------
+   Tipos de compromisso (descobertos pelo nome do evento)
+   --------------------------------------------------------------------------- */
+enum Scene { beach, sunset, wedding, party, none }
+
+class EvType {
+  final String key;
+  final RegExp? re;
+  final IconData icon;
+  final Scene scene;
+  final String one, many;
+  final bool countDays, note;
+  const EvType(this.key, this.re, this.icon, this.scene, this.one, this.many, {this.countDays = false, this.note = false});
+}
+
+final types = <EvType>[
+  EvType('travel', RegExp(r'viage|voo|v[ôo]o|aeroporto|auditoria|visita t[ée]cnica|trip|flight', caseSensitive: false),
+      Icons.flight, Scene.beach, 'viagem de trabalho', 'viagens de trabalho'),
+  EvType('off', RegExp(r'folga|f[ée]rias|descanso|day ?off|feriado|recesso', caseSensitive: false),
+      Icons.hotel, Scene.none, 'dia de folga', 'dias de folga', countDays: true),
+  EvType('grad', RegExp(r'formatura|cola[çc][ãa]o|gradua', caseSensitive: false),
+      Icons.school, Scene.sunset, 'formatura', 'formaturas'),
+  EvType('wedding', RegExp(r'casamento|noivado|bodas|wedding', caseSensitive: false),
+      Icons.diamond_outlined, Scene.wedding, 'casamento', 'casamentos', note: true),
+  EvType('bday', RegExp(r'anivers[áa]rio|niver|birthday', caseSensitive: false),
+      Icons.cake, Scene.party, 'aniversário', 'aniversários'),
+  EvType('health', RegExp(r'm[ée]dic|consulta|exame|dentista|terapia', caseSensitive: false),
+      Icons.medical_services, Scene.none, 'consulta', 'consultas'),
+  EvType('work', RegExp(r'reuni[ãa]o|meeting|treinamento|workshop|apresenta', caseSensitive: false),
+      Icons.work, Scene.none, 'reunião', 'reuniões'),
+  EvType('love', RegExp(r'encontro|jantar|cinema|show', caseSensitive: false),
+      Icons.favorite, Scene.party, 'programa a dois', 'programas a dois'),
+];
+const otherType = EvType('other', null, Icons.event, Scene.none, 'outro compromisso', 'outros compromissos');
+
+EvType typeOf(String title, String desc) =>
+    types.firstWhere((t) => t.re!.hasMatch('$title $desc'), orElse: () => otherType);
+
+/* ---------------------------------------------------------------------------
+   Datas
+   --------------------------------------------------------------------------- */
+const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const dsem = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']; // DateTime.weekday 1..7
+
+DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+DateTime today() => dayOnly(DateTime.now());
+bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+String pad(int n) => n.toString().padLeft(2, '0');
+String dayKey(DateTime d) => '${d.year}-${pad(d.month)}-${pad(d.day)}';
+int daysBetween(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+/* ---------------------------------------------------------------------------
+   Evento
+   --------------------------------------------------------------------------- */
+class CalEvent {
+  final String id;
+  final int eventId, calendarId, beginMs, endMs;
+  final String title, location, desc;
+  final bool allDay;
+  final DateTime start, end, startDay, lastDay;
+  final int? eventColor;
+  late Color color;
+  late final EvType type = typeOf(title, desc);
+
+  CalEvent._(this.id, this.eventId, this.calendarId, this.beginMs, this.endMs, this.title, this.location, this.desc,
+      this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor);
+
+  factory CalEvent.fromMap(Map m) {
+    final allDay = m['allDay'] == true;
+    final b = (m['begin'] as num).toInt(), e = (m['end'] as num).toInt();
+    DateTime start, end;
+    if (allDay) {
+      // dia inteiro: o Android guarda meia-noite em UTC
+      final su = DateTime.fromMillisecondsSinceEpoch(b, isUtc: true), eu = DateTime.fromMillisecondsSinceEpoch(e, isUtc: true);
+      start = DateTime(su.year, su.month, su.day);
+      end = DateTime(eu.year, eu.month, eu.day);
+    } else {
+      start = DateTime.fromMillisecondsSinceEpoch(b);
+      end = DateTime.fromMillisecondsSinceEpoch(e);
+    }
+    final startDay = dayOnly(start);
+    DateTime lastDay;
+    if (allDay) {
+      final n = daysBetween(start, end);
+      lastDay = DateTime(start.year, start.month, start.day + (n < 1 ? 0 : n - 1));
+    } else {
+      final x = dayOnly(end.subtract(const Duration(milliseconds: 1)));
+      lastDay = x.isBefore(startDay) ? startDay : x;
+    }
+    final title = (m['title'] as String?)?.trim();
+    return CalEvent._(
+      '${m['calendarId']}-${m['eventId']}-$b', (m['eventId'] as num).toInt(), (m['calendarId'] as num).toInt(), b, e,
+      (title == null || title.isEmpty) ? '(Sem título)' : title, (m['location'] as String?) ?? '', (m['desc'] as String?) ?? '',
+      allDay, start, end, startDay, lastDay, (m['eventColor'] as num?)?.toInt(),
+    );
+  }
+
+  int get days => daysBetween(startDay, lastDay) + 1;
+  bool covers(DateTime d) => !d.isBefore(startDay) && !d.isAfter(lastDay);
+
+  /// ("17 a 19/11", "Ter – Qui · 14:00")
+  (String, String) dateLabel() {
+    final a = startDay, b = lastDay;
+    String main, dw;
+    if (sameDay(a, b)) {
+      main = '${pad(a.day)}/${pad(a.month)}';
+      dw = dsem[a.weekday - 1];
+    } else {
+      final two = daysBetween(a, b) == 1;
+      main = a.month == b.month
+          ? '${pad(a.day)}${two ? ' e ' : ' a '}${pad(b.day)}/${pad(b.month)}'
+          : '${pad(a.day)}/${pad(a.month)} a ${pad(b.day)}/${pad(b.month)}';
+      dw = '${dsem[a.weekday - 1]}${two ? ' e ' : ' – '}${dsem[b.weekday - 1]}';
+    }
+    if (!allDay) {
+      String hm(DateTime d) => '${pad(d.hour)}:${pad(d.minute)}';
+      dw += ' · ${hm(start)}${sameDay(start, end) ? '–${hm(end)}' : ''}';
+    }
+    return (main, dw);
+  }
+}
+
+/// Mesmo cálculo do widget (Kotlin), para as cores baterem.
+int titleHash(String t) {
+  var h = 0;
+  for (final c in t.toLowerCase().codeUnits) { h = (h * 31 + c) & 0x7fffffff; }
+  return h;
+}
+
+/// Chave da foto de um compromisso: vale para todos os eventos com o mesmo nome.
+String photoKey(CalEvent e) => e.title.toLowerCase();
+
+/// Dá a cada evento a sua cor: a escolhida no Google, ou uma fixa por título.
+List<CalEvent> colorize(List<CalEvent> list) {
+  for (final e in list) {
+    e.color = e.eventColor != null ? prettyColor(e.eventColor!) : palette[titleHash(e.title) % palette.length];
+  }
+  list.sort((a, b) => a.start.compareTo(b.start));
+  return list;
+}
+
+/// Exemplo (os mesmos dados da arte original)
+List<CalEvent> demoEvents() {
+  Map ad(String s, String e, String title, String loc, int color) {
+    final sd = DateTime.parse(s), ed = DateTime.parse(e).add(const Duration(days: 1));
+    return {
+      'eventId': title.hashCode, 'calendarId': 0, 'title': title, 'location': loc, 'desc': '', 'allDay': true,
+      'begin': DateTime.utc(sd.year, sd.month, sd.day).millisecondsSinceEpoch,
+      'end': DateTime.utc(ed.year, ed.month, ed.day).millisecondsSinceEpoch, 'eventColor': color,
+    };
+  }
+  return colorize([
+    ad('2026-11-17', '2026-11-19', 'Auditoria – Pague Menos', 'João Pessoa – PB', 0xFF3F51B5),
+    ad('2026-12-04', '2026-12-04', 'Folga', '', 0xFF8E24AA),
+    ad('2026-12-05', '2026-12-06', 'Auditoria – CDA', 'João Pessoa – PB', 0xFF33B679),
+    ad('2026-12-07', '2026-12-07', 'Folga', '', 0xFF8E24AA),
+    ad('2026-12-12', '2026-12-12', 'Formatura do 3º ano', '', 0xFFE67C73),
+    ad('2026-12-18', '2026-12-19', 'Casamento de Predo', 'Organização e participação', 0xFFF4511E),
+    ad('2026-12-28', '2026-12-31', 'Auditoria – Agrofruta', 'Petrolina – PE', 0xFFF6BF26),
+  ].map(CalEvent.fromMap).toList());
+}

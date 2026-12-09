@@ -1,0 +1,232 @@
+package br.pessoal.minha_programacao
+
+import android.Manifest
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ComponentName
+import android.content.ContentUris
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Build
+import android.provider.CalendarContract
+import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Ponte entre o app (Flutter) e o Android.
+ * Lê a agenda que já está no celular (o Android sincroniza o Google Agenda sozinho):
+ * sem login e sem servidor, só a permissão "Agenda" do próprio Android.
+ */
+class MainActivity : FlutterActivity() {
+    private val calReq = 4021
+    private val notifReq = 4022
+    private val pickReq = 4031
+    private var calResult: MethodChannel.Result? = null
+    private var notifResult: MethodChannel.Result? = null
+    private var pickResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "agenda/calendar").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    // --- agenda ---
+                    "status" -> result.success(status())
+                    "request" -> requestCalendar(result)
+                    "openSettings" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))); result.success(true) }
+                    "openSync" -> { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)); result.success(true) }
+                    "calendars" -> result.success(CalendarReader.calendars(this))
+                    "events" -> {
+                        val from = call.argument<Number>("from")!!.toLong()
+                        val to = call.argument<Number>("to")!!.toLong()
+                        result.success(CalendarReader.events(this, from, to).map { it.toMap() })
+                    }
+                    "openEvent" -> {
+                        val id = call.argument<Number>("id")!!.toLong()
+                        startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
+                            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.argument<Number>("begin")!!.toLong())
+                            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, call.argument<Number>("end")!!.toLong()))
+                        result.success(true)
+                    }
+                    "setHidden" -> {
+                        val ids = (call.argument<List<Any>>("ids") ?: emptyList()).map { it.toString() }.toSet()
+                        CalendarReader.prefs(this).edit().putStringSet("hidden", ids).apply()
+                        AgendaWidget.updateAll(this)
+                        result.success(true)
+                    }
+
+                    // --- widget ---
+                    "refreshWidget" -> { AgendaWidget.updateAll(this); result.success(true) }
+                    "widgetCount" -> result.success(AgendaWidget.count(this))
+                    "pinWidget" -> {
+                        val mgr = getSystemService(AppWidgetManager::class.java)
+                        if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
+                            mgr.requestPinAppWidget(ComponentName(this, AgendaWidget::class.java), null, null)
+                            result.success(true)
+                        } else result.success(false)
+                    }
+
+                    // --- resumo da semana ---
+                    "weeklyStatus" -> result.success(mapOf("enabled" to Weekly.enabled(this), "notif" to notifGranted()))
+                    "setWeekly" -> {
+                        val on = call.argument<Boolean>("on") == true
+                        when {
+                            !on -> { Weekly.enable(this, false); result.success(false) }
+                            notifGranted() -> { Weekly.enable(this, true); result.success(true) }
+                            else -> { notifResult = result; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notifReq) }
+                        }
+                    }
+                    "testWeekly" -> { Weekly.post(this); result.success(true) }
+
+                    // --- fotos ---
+                    "pickPhoto" -> {
+                        pickResult = result
+                        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
+                                else Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                        @Suppress("DEPRECATION") startActivityForResult(i, pickReq)
+                    }
+                    "deletePhoto" -> {
+                        val p = call.argument<String>("path")
+                        if (p != null && p.startsWith(File(filesDir, "photos").absolutePath)) File(p).delete()
+                        result.success(true)
+                    }
+
+                    // --- compartilhar imagem ---
+                    "shareImage" -> {
+                        val bytes = call.argument<ByteArray>("png")!!
+                        val dir = File(cacheDir, "share").apply { mkdirs() }
+                        val f = File(dir, "programacao.png").apply { writeBytes(bytes) }
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+                        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        send.clipData = ClipData.newRawUri("", uri)
+                        startActivity(Intent.createChooser(send, "Compartilhar programação"))
+                        result.success(true)
+                    }
+                    // --- atualizações (GitHub) ---
+                    "appInfo" -> result.success(mapOf("version" to Updater.versionName(this), "abi" to Updater.abi()))
+                    "checkUpdate" -> {
+                        val repo = call.argument<String>("repo")!!
+                        background(result) { Updater.latest(repo) }
+                    }
+                    "downloadUpdate" -> {
+                        val url = call.argument<String>("url")!!
+                        background(result) { Updater.download(this, url) }
+                    }
+                    "installUpdate" -> {
+                        val path = call.argument<String>("path")!!
+                        if (!Updater.canInstall(this)) result.success("needPermission")
+                        else { Updater.install(this, path); result.success("installing") }
+                    }
+                    "openInstallPermission" -> { Updater.openInstallPermission(this); result.success(true) }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("erro", e.message, null)
+            }
+        }
+    }
+
+    /** Roda fora da tela principal (internet) e devolve o resultado ao app. */
+    private fun background(result: MethodChannel.Result, work: () -> Any?) {
+        Thread {
+            try {
+                val r = work()
+                runOnUiThread { result.success(r) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("rede", e.message, null) }
+            }
+        }.start()
+    }
+
+    /* ---------------- permissões ---------------- */
+    private fun notifGranted() = Build.VERSION.SDK_INT < 33 ||
+        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** "granted", "ask" (ainda dá para pedir) ou "blocked" (só pelas configurações) */
+    private fun status(): String {
+        if (CalendarReader.granted(this)) return "granted"
+        val askedBefore = CalendarReader.prefs(this).getBoolean("asked", false)
+        val rationale = shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)
+        return if (askedBefore && !rationale) "blocked" else "ask"
+    }
+
+    private fun requestCalendar(result: MethodChannel.Result) {
+        if (CalendarReader.granted(this)) { result.success("granted"); return }
+        calResult = result
+        CalendarReader.prefs(this).edit().putBoolean("asked", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), calReq)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            calReq -> {
+                calResult?.success(status()); calResult = null
+                AgendaWidget.updateAll(this)
+            }
+            notifReq -> {
+                val ok = notifGranted()
+                if (ok) Weekly.enable(this, true)
+                notifResult?.success(ok); notifResult = null
+            }
+        }
+    }
+
+    /* ---------------- fotos ---------------- */
+    @Deprecated("startActivityForResult")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != pickReq) return
+        val res = pickResult; pickResult = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) { res?.success(null); return }
+        Thread {
+            val path = try { savePhoto(uri) } catch (e: Exception) { null }
+            runOnUiThread { res?.success(path) }
+        }.start()
+    }
+
+    /** Copia a foto escolhida para dentro do app, menor (até 900 px) e na posição certa. */
+    private fun savePhoto(uri: Uri): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 900) sample *= 2
+        val bmp = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return null
+        val orientation = try {
+            contentResolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+                ?: ExifInterface.ORIENTATION_NORMAL
+        } catch (e: Exception) { ExifInterface.ORIENTATION_NORMAL }
+        val degrees = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        val scale = min(1f, 900f / max(bmp.width, bmp.height))
+        val m = Matrix().apply { postScale(scale, scale); postRotate(degrees) }
+        val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        val dir = File(filesDir, "photos").apply { mkdirs() }
+        val f = File(dir, "${System.currentTimeMillis()}.jpg")
+        FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        return f.absolutePath
+    }
+}
