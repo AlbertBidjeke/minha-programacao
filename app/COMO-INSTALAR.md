@@ -52,6 +52,12 @@ Renomeie para `Programacao.apk` e mande para ela pelo WhatsApp, ou pelo Google D
 - **⋯ → Personalizar o visual**: 5 temas de cores (Pôr do sol, Claro, Rosa, Oceano, Verde), mostrar 1 ou 2 meses, trocar o título, o subtítulo e as frases, e escolher o que aparece (próximo compromisso, legenda, resumo, frases). Tudo muda na hora e fica salvo.
 - No botão **⋯**: escolher quais agendas aparecem, ligar o resumo da semana, colocar o widget, mudar as frases e ver dicas.
 
+### Muse e compromissos novos
+- No topo há dois botões: **Abrir o Muse** (abre o app do Muse; se não estiver instalado, abre a Play Store) e **Novo evento** (abre a tela de criar evento do Google Agenda).
+- Quando aparece um compromisso que não estava lá da última vez (por exemplo, colocado pelo Muse), o app mostra o cartão **"compromissos novos na agenda"** e o cartão ganha a etiqueta **NOVO** até ela tocar em **Entendi**.
+- **Aviso de compromisso novo** (⋯ ou a dica que aparece no app): uma notificação no celular quando a agenda ganha um compromisso novo, poucos minutos depois de sincronizar.
+- Cartão com endereço: tocar nele e escolher **Ver o caminho no mapa** abre o Google Maps com a rota.
+
 ### Widget na tela inicial
 Na primeira vez, o app oferece **"Colocar na tela inicial"**: ela toca, confirma, e o quadro com os próximos 4 compromissos aparece na tela do celular. Ele se atualiza sozinho e abre o app quando ela toca nele.
 

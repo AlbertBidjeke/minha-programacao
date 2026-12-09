@@ -71,6 +71,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final cardKeys = <String, GlobalKey>{};
   Map<String, String> photos = {};
   bool weekly = false;
+  Set<int> newIds = {};
+  bool notifyNew = false;
   final updater = Updater(_ch);
   UpdateInfo? upd;
   String updState = 'idle'; // idle | downloading | permission
@@ -144,6 +146,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       _ch.invokeMethod('setHidden', {'ids': hidden.map((e) => '$e').toList()}).catchError((_) => null);
       final w = await _ch.invokeMapMethod<String, dynamic>('weeklyStatus');
       if (mounted && w != null) setState(() => weekly = w['enabled'] == true);
+      final n = await _ch.invokeMapMethod<String, dynamic>('newEvents');
+      if (mounted && n != null) {
+        setState(() {
+          newIds = ((n['ids'] as List?) ?? []).map((e) => int.tryParse('$e')).whereType<int>().toSet();
+          notifyNew = n['notify'] == true;
+        });
+      }
     } catch (e) {
       _toast('Não consegui ler a agenda agora. Tente de novo.');
     }
@@ -324,6 +333,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               title: const Text('Abrir no Google Agenda', style: TextStyle(fontSize: 16.5)),
               onTap: () { Navigator.pop(ctx); _open(e); },
             ),
+          if (e.location.trim().isNotEmpty)
+            ListTile(
+              leading: Icon(Icons.directions, color: gold),
+              title: const Text('Ver o caminho no mapa', style: TextStyle(fontSize: 16.5)),
+              subtitle: Text(e.location, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () { Navigator.pop(ctx); _openMap(e); },
+            ),
           ListTile(
             leading: Icon(Icons.photo_library_outlined, color: gold),
             title: Text(hasPhoto ? 'Trocar a foto' : 'Escolher uma foto', style: const TextStyle(fontSize: 16.5)),
@@ -367,6 +383,105 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     setState(() => weekly = res);
     if (on && res) _toast('Combinado! Toda segunda, às 8h, chega o resumo da sua semana.');
     if (on && !res) _toast('Para receber o resumo, permita as notificações do app.');
+  }
+
+  /* ----- Muse, novo evento, mapa ----- */
+  Future<void> _openMuse() async {
+    final r = await _ch.invokeMethod<String>('openMuse').catchError((_) => 'erro');
+    if (r == 'store') _toast('Não encontrei o Muse neste celular. Abri a Play Store para instalar.');
+    if (r == 'erro') _toast('Não consegui abrir o Muse.');
+  }
+
+  void _newEvent() => _ch.invokeMethod('newEvent').catchError((_) { _toast('Não consegui abrir a agenda.'); return null; });
+
+  void _openMap(CalEvent e) => _ch.invokeMethod('openMap', {'place': e.location}).catchError((_) { _toast('Não consegui abrir o mapa.'); return null; });
+
+  Future<void> _setNotifyNew(bool on) async {
+    prefs?.setBool('tipNew', true);
+    final res = await _ch.invokeMethod<bool>('setNotifyNew', {'on': on}).catchError((_) => false) ?? false;
+    if (!mounted) return;
+    setState(() => notifyNew = res);
+    if (on && res) _toast('Combinado! Quando aparecer um compromisso novo, eu aviso. ✨');
+    if (on && !res) _toast('Para receber o aviso, permita as notificações do app.');
+  }
+
+  void _clearNew() {
+    _ch.invokeMethod('clearNew').catchError((_) => null);
+    setState(() => newIds = {});
+  }
+
+  Widget _shortcuts() {
+    Widget btn(IconData icon, String text, VoidCallback onTap) => Expanded(
+          child: Material(
+            color: panelColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: goldSoft, width: 1.5)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(icon, color: gold, size: 22),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg))),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(children: [
+        btn(Icons.auto_awesome, 'Abrir o Muse', _openMuse),
+        const SizedBox(width: 10),
+        btn(Icons.add_circle_outline, 'Novo evento', _newEvent),
+      ]),
+    );
+  }
+
+  Widget _newCard(List<CalEvent> evs) {
+    final list = evs.where((e) => newIds.contains(e.eventId)).fold<Map<int, CalEvent>>({}, (m, e) => m..putIfAbsent(e.eventId, () => e)).values.toList();
+    if (list.isEmpty) return const SizedBox.shrink();
+    final n = list.length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Panel(
+        gradient: LinearGradient(colors: [Color.lerp(th.panelSolid, gold, .22)!, panelColor]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.auto_awesome, color: gold, size: 28),
+            const SizedBox(width: 10),
+            Expanded(child: Text(n == 1 ? '1 compromisso novo na agenda' : '$n compromissos novos na agenda',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: fg))),
+          ]),
+          const SizedBox(height: 8),
+          for (final e in list.take(4))
+            InkWell(
+              onTap: () {
+                setState(() => start = DateTime(e.startDay.year, e.startDay.month));
+                WidgetsBinding.instance.addPostFrameCallback((_) => _focusDay(e.startDay, [e]));
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Container(width: 12, height: 12, decoration: BoxDecoration(color: e.color, shape: BoxShape.circle)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${e.title} · ${e.dateLabel().$1}', style: TextStyle(fontSize: 15.5, color: fgSoft))),
+                ]),
+              ),
+            ),
+          if (n > 4) Text('+ ${n - 4} compromissos', style: TextStyle(fontSize: 14, color: fgSoft)),
+          const SizedBox(height: 8),
+          Text('Eles estão com a etiqueta NOVO na lista.', style: TextStyle(fontSize: 13.5, color: fgSoft)),
+          const SizedBox(height: 10),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
+            onPressed: _clearNew,
+            child: const Text('Entendi'),
+          ),
+        ]),
+      ),
+    );
   }
 
   void _openShare(List<CalEvent> evs) {
@@ -416,6 +531,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           action: 'Sim, quero', onAction: () => _setWeekly(true),
           onLater: () { prefs!.setBool('tipWeekly', true); setState(() {}); });
     }
+    if (!notifyNew && prefs!.getBool('tipNew') != true) {
+      return _tip(icon: Icons.auto_awesome, title: 'Aviso de compromisso novo',
+          text: 'Quer um aviso no celular sempre que aparecer um compromisso novo na agenda (por exemplo, os que o Muse coloca)?',
+          action: 'Sim, quero', onAction: () => _setNotifyNew(true),
+          onLater: () { prefs!.setBool('tipNew', true); setState(() {}); });
+    }
     return null;
   }
 
@@ -451,7 +572,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     onShare: () => _openShare(evs)),
                 const SizedBox(height: 14),
                 if (upd != null) _updateCard(),
+                _shortcuts(),
                 if (demo) _demoBar(),
+                if (!demo && newIds.isNotEmpty) _newCard(evs),
                 if (noGoogle) _noGoogleTip(),
                 ?_currentTip(),
                 if (next != null && look.showHero) ...[
@@ -476,7 +599,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 14),
                 TimelinePanel(
-                  events: inRange, photos: photos, flashId: flashId,
+                  events: inRange, photos: photos, flashId: flashId, newIds: demo ? const {} : newIds,
                   keyFor: (e) => cardKeys.putIfAbsent(e.id, () => GlobalKey()),
                   onTap: _cardOptions,
                 ),
@@ -598,6 +721,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       child: Text('Ver como fica o aviso agora', style: TextStyle(color: gold)),
                     ),
                   ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeThumbColor: gold,
+                  value: notifyNew,
+                  title: const Text('Aviso de compromisso novo'),
+                  subtitle: const Text('Quando o Muse (ou você) colocar algo na agenda'),
+                  onChanged: (v) async { await _setNotifyNew(v); setSheet(() {}); },
+                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.widgets_outlined, color: gold),
@@ -620,7 +751,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       '🎨  A cor que você escolher no evento aparece aqui\n'
                       '📍  O local do evento aparece em destaque\n'
                       '👆  Toque num cartão para abrir no Google Agenda ou escolher uma foto\n'
-                      '📤  Botão de compartilhar (no topo): manda a programação como imagem',
+                      '📤  Botão de compartilhar (no topo): manda a programação como imagem\n'
+                      '✨  Botão "Abrir o Muse": peça ao Muse para mudar a agenda; o que for novo ganha a etiqueta NOVO\n'
+                      '🗺️  Toque num cartão com endereço e escolha "Ver o caminho no mapa"',
                       style: TextStyle(fontSize: 14.5, height: 1.55, color: fgSoft),
                     ),
                   ),

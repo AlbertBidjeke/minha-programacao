@@ -381,7 +381,8 @@ class EventCard extends StatelessWidget {
   final bool flash;
   final String? photo;
   final VoidCallback? onTap;
-  const EventCard({super.key, required this.e, this.onTap, this.flash = false, this.photo});
+  final bool isNew;
+  const EventCard({super.key, required this.e, this.onTap, this.flash = false, this.photo, this.isNew = false});
 
   @override
   Widget build(BuildContext context) {
@@ -467,6 +468,16 @@ class EventCard extends StatelessWidget {
             ),
           ),
         ),
+        if (isNew)
+          Positioned(
+            right: 8,
+            top: -9,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(8)),
+              child: Text('NOVO', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: .8, color: onAccent)),
+            ),
+          ),
         Positioned(
           left: -22,
           top: 0,
@@ -571,7 +582,8 @@ class TimelinePanel extends StatelessWidget {
   final Key? Function(CalEvent)? keyFor;
   final void Function(CalEvent)? onTap;
   final int? maxItems;
-  const TimelinePanel({super.key, required this.events, required this.photos, this.flashId, this.keyFor, this.onTap, this.maxItems});
+  final Set<int> newIds;
+  const TimelinePanel({super.key, required this.events, required this.photos, this.flashId, this.keyFor, this.onTap, this.maxItems, this.newIds = const {}});
 
   @override
   Widget build(BuildContext context) {
@@ -620,7 +632,7 @@ class TimelinePanel extends StatelessWidget {
                         Padding(
                           key: keyFor?.call(e),
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: EventCard(e: e, flash: flashId == e.id, photo: photos[photoKey(e)], onTap: onTap == null ? null : () => onTap!(e)),
+                          child: EventCard(e: e, flash: flashId == e.id, photo: photos[photoKey(e)], isNew: newIds.contains(e.eventId), onTap: onTap == null ? null : () => onTap!(e)),
                         ),
                       if (extra > 0) Text('+ $extra ${extra == 1 ? 'compromisso' : 'compromissos'}', style: TextStyle(fontSize: 15, color: fgSoft)),
                     ],

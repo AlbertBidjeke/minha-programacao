@@ -50,6 +50,10 @@
             </intent-filter>
         </receiver>
 
+        <!-- Vigia da agenda: avisa quando aparece compromisso novo -->
+        <service android:name=".CalendarWatchJob" android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
+
         <!-- Compartilhar a imagem da programação -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -71,6 +75,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Encontrar o app Muse no celular para o botão "Muse" -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

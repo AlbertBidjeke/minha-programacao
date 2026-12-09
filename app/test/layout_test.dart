@@ -101,7 +101,7 @@ void main() {
           Header(start: DateTime(2026, 11), tagline: look.tagline, onPrev: () {}, onNext: () {}, onToday: () {}, onMenu: () {}, onShare: () {}),
           HeroCard(e: evs.last, onTap: () {}),
           MonthPanel(month: DateTime(2026, 12), byDay: byDay, onTapDay: (_) {}),
-          TimelinePanel(events: inRange, photos: const {}),
+          TimelinePanel(events: inRange, photos: const {}, newIds: {inRange.first.eventId, inRange.last.eventId}),
           LegendPanel(events: inRange),
           SummaryPanel(events: inRange, busyDays: 14, quote: look.quote),
         ])))),

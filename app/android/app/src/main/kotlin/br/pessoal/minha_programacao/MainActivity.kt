@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private val pickReq = 4031
     private var calResult: MethodChannel.Result? = null
     private var notifResult: MethodChannel.Result? = null
+    private var notifThen: (() -> Unit)? = null
     private var pickResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -87,9 +88,29 @@ class MainActivity : FlutterActivity() {
                         when {
                             !on -> { Weekly.enable(this, false); result.success(false) }
                             notifGranted() -> { Weekly.enable(this, true); result.success(true) }
-                            else -> { notifResult = result; requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notifReq) }
+                            else -> askNotif(result) { Weekly.enable(this, true) }
                         }
                     }
+
+                    // --- compromissos novos ---
+                    "newEvents" -> background(result) {
+                        NewEvents.scan(this)
+                        mapOf("ids" to NewEvents.newIds(this).toList(), "notify" to NewEvents.notifyEnabled(this))
+                    }
+                    "clearNew" -> { NewEvents.clear(this); result.success(true) }
+                    "setNotifyNew" -> {
+                        val on = call.argument<Boolean>("on") == true
+                        when {
+                            !on -> { NewEvents.setNotify(this, false); result.success(false) }
+                            notifGranted() -> { NewEvents.setNotify(this, true); result.success(true) }
+                            else -> askNotif(result) { NewEvents.setNotify(this, true) }
+                        }
+                    }
+
+                    // --- atalhos ---
+                    "openMuse" -> result.success(Links.openMuse(this))
+                    "newEvent" -> { Links.newEvent(this); result.success(true) }
+                    "openMap" -> { Links.openMap(this, call.argument<String>("place")!!); result.success(true) }
                     "testWeekly" -> { Weekly.post(this); result.success(true) }
 
                     // --- fotos ---
@@ -155,6 +176,12 @@ class MainActivity : FlutterActivity() {
     }
 
     /* ---------------- permissões ---------------- */
+    private fun askNotif(result: MethodChannel.Result, then: () -> Unit) {
+        notifResult = result
+        notifThen = then
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notifReq)
+    }
+
     private fun notifGranted() = Build.VERSION.SDK_INT < 33 ||
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
@@ -182,7 +209,8 @@ class MainActivity : FlutterActivity() {
             }
             notifReq -> {
                 val ok = notifGranted()
-                if (ok) Weekly.enable(this, true)
+                if (ok) notifThen?.invoke()
+                notifThen = null
                 notifResult?.success(ok); notifResult = null
             }
         }
