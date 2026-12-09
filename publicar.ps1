@@ -24,7 +24,8 @@ $pubspec = Join-Path $app 'pubspec.yaml'
 $m = (Select-String -Path $pubspec -Pattern '^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)').Matches[0].Groups
 $build = [int]$m[4].Value + 1
 if (-not $Versao) { $Versao = "$($m[1].Value).$($m[2].Value).$([int]$m[3].Value + 1)" }
-(Get-Content $pubspec -Encoding utf8) -replace '^version:.*', "version: $Versao+$build" | Set-Content $pubspec -Encoding utf8
+$linhas = (Get-Content $pubspec -Encoding utf8) -replace '^version:.*', "version: $Versao+$build"
+[IO.File]::WriteAllLines($pubspec, $linhas, (New-Object Text.UTF8Encoding $false))  # sem BOM: o Flutter exige
 Write-Host "Versão $Versao (build $build)" -ForegroundColor Yellow
 
 # Gera os APKs (sempre neste computador: a assinatura precisa ser a mesma)
@@ -38,6 +39,8 @@ Copy-Item (Join-Path $out 'app-armeabi-v7a-release.apk') (Join-Path $out 'Progra
 Copy-Item (Join-Path $out 'Programacao-arm64.apk') (Join-Path $PSScriptRoot 'Programacao.apk') -Force
 
 # Guarda o código e publica a versão
+# (o git escreve avisos inofensivos na saída de erro; não devem parar o script)
+$ErrorActionPreference = 'Continue'
 Push-Location $PSScriptRoot
 try {
     git add -A

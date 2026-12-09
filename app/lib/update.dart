@@ -1,4 +1,4 @@
-﻿import 'package:flutter/services.dart';
+import 'package:flutter/services.dart';
 
 /// Repositório do GitHub onde as versões são publicadas (dono/nome).
 /// Enquanto tiver "USUARIO", o app não procura atualizações.
