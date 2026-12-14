@@ -14,6 +14,11 @@ import java.time.LocalDate
 
 /** Widget da tela inicial: mostra os próximos compromissos. Toque abre o app. */
 class AgendaWidget : AppWidgetProvider() {
+    override fun onDeleted(ctx: Context, ids: IntArray) {
+        val edit = CalendarReader.prefs(ctx).edit()
+        ids.forEach { edit.remove("widget.$it") }
+        edit.apply()
+    }
     override fun onEnabled(ctx: Context) = NewEvents.updateWatch(ctx)
     override fun onDisabled(ctx: Context) = NewEvents.updateWatch(ctx)
 
@@ -29,6 +34,8 @@ class AgendaWidget : AppWidgetProvider() {
     }
 
     companion object {
+        private val tripPattern = Regex("viage|voo|vôo|aeroporto|auditoria|visita t[ée]cnica|trip|flight",RegexOption.IGNORE_CASE)
+        fun isTrip(e: Ev) = tripPattern.containsMatchIn(e.title+" "+e.desc)
         private val rows = arrayOf(
             intArrayOf(R.id.row1, R.id.bar1, R.id.title1, R.id.sub1, R.id.when1),
             intArrayOf(R.id.row2, R.id.bar2, R.id.title2, R.id.sub2, R.id.when2),
@@ -53,11 +60,13 @@ class AgendaWidget : AppWidgetProvider() {
                 val height = mgr.getAppWidgetOptions(id).getInt(heightKey, 290)
                 val prefs = org.json.JSONObject(CalendarReader.prefs(ctx).getString("widget.$id", "{}") ?: "{}")
                 val limit = ((height - 52) / 58).coerceIn(1, prefs.optInt("limit", 4).coerceIn(1,4))
-                mgr.updateAppWidget(id, build(ctx, limit, prefs))
+                val width = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,180)
+                val scale = ctx.resources.configuration.fontScale.coerceAtLeast(1f)
+                mgr.updateAppWidget(id, build(ctx, limit, prefs, width >= 215*scale && height >= 218*scale))
             }
         }
 
-        private fun build(ctx: Context, limit: Int, prefs: org.json.JSONObject): RemoteViews {
+        private fun build(ctx: Context, limit: Int, prefs: org.json.JSONObject, fullGrid: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.agenda_widget)
             val accent = prefs.optLong("accent", 0xffd8b25c).toInt()
             v.setTextColor(R.id.today, accent)
@@ -86,31 +95,93 @@ class AgendaWidget : AppWidgetProvider() {
                 return v
             }
             val now = System.currentTimeMillis()
-            val evs = try {
-                CalendarReader.visibleEvents(ctx, now - 86_400_000L, now + 90L * 86_400_000L)
-                    .filter { it.activeOrFuture(today, now) }
+            val mode = prefs.optString("mode","list")
+            val grid = mode=="month" && fullGrid
+            v.setViewVisibility(R.id.month_grid,View.GONE)
+            val loaded = try {
+                CalendarReader.visibleEvents(ctx, now - (if (grid) 33L else 2L) * 86_400_000L, now + 90L * 86_400_000L)
+
                     .sortedWith(compareBy<Ev> { maxOf(today, it.startDate) }
                         .thenBy { it.allDay }.thenBy { it.begin })
                     .filter { !prefs.optBoolean("today") || it.startDate <= today }
                     .filter { prefs.optLong("calendar", -1) == -1L || it.calendarId == prefs.optLong("calendar") }
-                    .take(limit)
+
             } catch (e: Exception) {
                 message("Falha ao ler a agenda. Toque para tentar novamente.")
                 return v
             }
 
-            if (evs.isEmpty()) { message(if (prefs.optBoolean("today")) "Sem compromissos restantes hoje" else "Sem compromissos nos próximos 90 dias"); return v }
+            val active = loaded.filter { it.activeOrFuture(today,now) }
+            val travel = active.filter { isTrip(it) }
+            val evs = when (mode) {
+                "week" -> active.filter { it.startDate <= today.plusDays(7L-today.dayOfWeek.value) }
+                "month" -> active.filter { it.startDate < today.withDayOfMonth(1).plusMonths(1) }
+                "travel" -> travel
+                "auto" -> travel.filter { it.startDate <= today }.ifEmpty {
+                    active.filter { it.startDate <= today }.ifEmpty { active.take(1) }
+                }
+                "next", "count" -> active.take(1)
+                else -> active
+            }
+            val title = when(mode) {
+                "week" -> "Semana · ${evs.size} restantes"
+                "month" -> "${today.month.getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale("pt","BR"))} · ${evs.size} restantes"
+                "travel" -> "Viagens · 90 dias"
+                "next" -> "Agora e a seguir"
+                "count" -> "Contagem regressiva"
+                "free" -> "Dias livres · 30 dias"
+                else -> "${Fmt.dw(today)}, ${Fmt.dm(today)}"
+            }
+            v.setTextViewText(R.id.today,title)
+            if (grid) {
+                val text = android.text.SpannableStringBuilder(" S  T  Q  Q  S  S  D\n")
+                text.append("   ".repeat(today.withDayOfMonth(1).dayOfWeek.value-1))
+                for (n in 1..today.lengthOfMonth()) {
+                    val day = today.withDayOfMonth(n)
+                    val first = text.length
+                    text.append(n.toString().padStart(2))
+                    if (loaded.any { it.startDate <= day && it.lastDate >= day }) {
+                        text.setSpan(android.text.style.ForegroundColorSpan(accent),first,first+2,33)
+                        text.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),first,first+2,33)
+                    }
+                    if (day == today) text.setSpan(android.text.style.UnderlineSpan(),first,first+2,33)
+                    if (n < today.lengthOfMonth()) text.append(if (day.dayOfWeek.value==7) "\n" else " ")
+                }
+                v.setViewVisibility(R.id.month_grid,View.VISIBLE)
+                v.setTextViewText(R.id.month_grid,text)
+                v.setViewVisibility(R.id.empty,View.GONE)
+                rows.forEach { v.setViewVisibility(it[0], View.GONE) }
+                return v
+            }
+            if (mode == "free") {
+                val days = (0L..29L).map { today.plusDays(it) }.filter { d -> loaded.none { it.startDate <= d && it.lastDate >= d } }
+                if (days.isEmpty()) { message("Nenhum dia livre"); return v }
+                v.setViewVisibility(R.id.empty,View.GONE)
+                rows.forEachIndexed { i,r ->
+                    v.setViewVisibility(r[0],if(i < minOf(limit,days.size)) View.VISIBLE else View.GONE)
+                    if(i < minOf(limit,days.size)){
+                        v.setTextViewText(r[2],Fmt.dw(days[i]))
+                        v.setTextViewText(r[3],"Dia livre")
+                        v.setTextViewText(r[4],Fmt.dm(days[i]))
+                        v.setInt(r[1],"setColorFilter",accent)
+                    }
+                }
+                return v
+            }
+            if (evs.isEmpty()) { message("Sem compromissos neste período"); return v }
 
             v.setViewVisibility(R.id.empty, View.GONE)
             rows.forEachIndexed { i, r ->
-                if (i >= evs.size) { v.setViewVisibility(r[0], View.GONE); return@forEachIndexed }
+                if (i >= minOf(limit,evs.size)) { v.setViewVisibility(r[0], View.GONE); return@forEachIndexed }
                 val e = evs[i]
                 v.setViewVisibility(r[0], View.VISIBLE)
-                v.setInt(r[1], "setColorFilter", Palette.forEvent(e))
+                v.setInt(r[1], "setColorFilter", if(prefs.optBoolean("private")) accent else Palette.forEvent(e))
                 v.setTextColor(r[4], accent)
                 v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else e.title)
-                v.setTextViewText(r[3], Fmt.date(e) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && e.location.isNotBlank()) " · ${e.location}" else "")
+                v.setTextViewText(r[3], (if (mode=="count" && !e.allDay && e.begin>now && e.startDate==today) "Em cerca de ${(e.begin-now+59999)/60000} min" else Fmt.date(e)) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && e.location.isNotBlank()) " · ${e.location}" else "")
                 val label = when {
+                    mode=="count" && e.startDate>today -> "${java.time.temporal.ChronoUnit.DAYS.between(today,e.startDate)} d"
+                    mode=="count" && !e.allDay && e.begin>now -> Fmt.hm(e.begin)
                     !e.allDay && e.begin <= now && e.end > now -> "Agora"
                     !e.allDay && e.startDate == today -> Fmt.hm(e.begin)
                     e.allDay && e.startDate <= today -> "Dia todo"

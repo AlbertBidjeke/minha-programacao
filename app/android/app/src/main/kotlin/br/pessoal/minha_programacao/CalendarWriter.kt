@@ -58,4 +58,45 @@ object CalendarWriter {
         check(resolver.update(uri, data, null, null) == 1)
         return requireNotNull(id)
     }
+
+    /** Validate the whole selection before submitting any changes to CalendarProvider. */
+    @Synchronized
+    fun shift(ctx: Context, call: MethodCall): Int {
+        val rows = requireNotNull(call.argument<List<Map<String,Any>>>("rows"))
+        require(rows.size in 1..40)
+        val writable = CalendarReader.calendars(ctx).filter { it["writable"]==true && it["visible"]==true }
+            .map { it["id"] as Long }.toSet() - CalendarReader.hidden(ctx)
+        val ops = arrayListOf<android.content.ContentProviderOperation>()
+        val seen = mutableSetOf<Long>()
+        for (row in rows) {
+            fun num(name: String) = (row.getValue(name) as Number).toLong()
+            val id = num("id")
+            require(seen.add(id) && num("calendar") in writable)
+            val uri = ContentUris.withAppendedId(Events.CONTENT_URI,id)
+            val cols = arrayOf(Events.CALENDAR_ID,Events.DTSTART,Events.DTEND,Events.RRULE,
+                Events.RDATE,Events.ORIGINAL_ID,Events.ORIGINAL_SYNC_ID,Events.DELETED,
+                Events.TITLE,Events.EVENT_LOCATION,Events.ALL_DAY)
+            val expected = ContentValues()
+            ctx.contentResolver.query(uri,cols,null,null,null).use { c ->
+                check(c!=null && c.moveToFirst() && c.getLong(0)==num("calendar") &&
+                    c.getLong(1)==num("originalBegin") && c.getLong(2)==num("originalEnd") &&
+                    c.getString(3).isNullOrEmpty() && c.getString(4).isNullOrEmpty() &&
+                    c.isNull(5) && c.isNull(6) && c.getInt(7)==0 &&
+                    c.getString(8)?.trim().orEmpty().ifEmpty { "(Sem título)" }==row["title"] &&
+                    c.getString(9).orEmpty()==row["location"] && (c.getInt(10)!=0)==row["allDay"])
+                for ((i,col) in cols.withIndex()) expected.put(col,c.getString(i))
+            }
+            ops.add(android.content.ContentProviderOperation.newAssertQuery(uri)
+                .withValues(expected).withExpectedCount(1).build())
+            ops.add(android.content.ContentProviderOperation.newAssertQuery(Attendees.CONTENT_URI)
+                .withSelection("${Attendees.EVENT_ID}=? AND (${Attendees.ATTENDEE_RELATIONSHIP} IS NULL OR ${Attendees.ATTENDEE_RELATIONSHIP}<>?)",
+                    arrayOf(id.toString(),Attendees.RELATIONSHIP_ORGANIZER.toString())).withExpectedCount(0).build())
+            check(num("end")>num("begin") && num("end")-num("begin")==num("originalEnd")-num("originalBegin"))
+            ops.add(android.content.ContentProviderOperation.newUpdate(uri)
+                .withValue(Events.DTSTART,num("begin")).withValue(Events.DTEND,num("end"))
+                .withExpectedCount(1).build())
+        }
+        ctx.contentResolver.applyBatch(android.provider.CalendarContract.AUTHORITY,ops)
+        return seen.size
+    }
 }

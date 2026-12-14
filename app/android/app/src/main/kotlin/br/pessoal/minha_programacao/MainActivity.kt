@@ -36,6 +36,7 @@ class MainActivity : FlutterActivity() {
     private var writeResult: MethodChannel.Result? = null
     private val calReq = 4021
     private val notifReq = 4022
+    private var fileResult: MethodChannel.Result? = null
     private val pickReq = 4031
     private var calResult: MethodChannel.Result? = null
     private var notifResult: MethodChannel.Result? = null
@@ -58,6 +59,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "saveEvent" -> background(result) { CalendarWriter.save(this, call) }
+                    "shiftEvents" -> background(result) { CalendarWriter.shift(this, call) }
                     "widgetIds" -> result.success(AppWidgetManager.getInstance(this)
                         .getAppWidgetIds(ComponentName(this, AgendaWidget::class.java)).toList())
                     "widgetStyle" -> {
@@ -115,6 +117,12 @@ class MainActivity : FlutterActivity() {
                     }
 
                     // --- resumo da semana ---
+                    "alerts" -> {
+                        val raw = call.argument<String>("settings")!!
+                        if (notifGranted() || !RoutineJob.enabled(org.json.JSONObject(raw))) {
+                            RoutineJob.configure(this,raw); result.success(true)
+                        } else askNotif(result) { RoutineJob.configure(this,raw) }
+                    }
                     "weeklyStatus" -> result.success(mapOf("enabled" to Weekly.enabled(this), "notif" to notifGranted()))
                     "setWeekly" -> {
                         val on = call.argument<Boolean>("on") == true
@@ -147,6 +155,31 @@ class MainActivity : FlutterActivity() {
                     "testWeekly" -> background(result) { Weekly.post(this); true }
 
                     // --- fotos ---
+                    "attach" -> {
+                        check(fileResult == null)
+                        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        @Suppress("DEPRECATION") startActivityForResult(picker, 4051)
+                        fileResult = result
+                    }
+                    "releaseFile" -> {
+                        val file = Uri.parse(call.argument<String>("uri")!!)
+                        contentResolver.releasePersistableUriPermission(file,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        result.success(true)
+                    }
+                    "openFile" -> {
+                        val uri = Uri.parse(call.argument<String>("uri")!!)
+                        require(uri.scheme == "content")
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        result.success(true)
+                    }
+                    "forecast" -> {
+                        val query = Uri.encode("previsão do tempo " + call.argument<String>("place"))
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query")))
+                        result.success(true)
+                    }
                     "pickPhoto" -> {
                         pickResult = result
                         val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
@@ -163,9 +196,24 @@ class MainActivity : FlutterActivity() {
                     "shareImage" -> {
                         val bytes = call.argument<ByteArray>("png")!!
                         val dir = File(cacheDir, "share").apply { mkdirs() }
-                        val f = File(dir, "programacao.png").apply { writeBytes(bytes) }
+                        val pdf = call.argument<Boolean>("pdf") == true
+                        val f = File(dir, if (pdf) "programacao.pdf" else "programacao.png")
+                        if (!pdf) f.writeBytes(bytes) else {
+                            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                            try {
+                                val doc = android.graphics.pdf.PdfDocument()
+                                try {
+                                    val width = if (bitmap.width > bitmap.height) 842 else 595
+                                    val height = maxOf(1, bitmap.height * width / bitmap.width)
+                                    val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,1).create())
+                                    page.canvas.drawBitmap(bitmap,null,android.graphics.Rect(0,0,width,height),android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                                    doc.finishPage(page)
+                                    f.outputStream().use { doc.writeTo(it) }
+                                } finally { doc.close() }
+                            } finally { bitmap.recycle() }
+                        }
                         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
-                        val send = Intent(Intent.ACTION_SEND).setType("image/png")
+                        val send = Intent(Intent.ACTION_SEND).setType(if (pdf) "application/pdf" else "image/png")
                             .putExtra(Intent.EXTRA_STREAM, uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         send.clipData = ClipData.newRawUri("", uri)
@@ -251,7 +299,10 @@ class MainActivity : FlutterActivity() {
             }
             notifReq -> {
                 val ok = notifGranted()
-                if (ok) notifThen?.invoke()
+                if (ok) try { notifThen?.invoke() } catch (_: Exception) {
+                    notifResult?.error("avisos","Falha ao configurar avisos",null)
+                    notifResult = null
+                }
                 notifThen = null
                 notifResult?.success(ok); notifResult = null
             }
@@ -262,6 +313,19 @@ class MainActivity : FlutterActivity() {
     @Deprecated("startActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4051) {
+            val reply = fileResult
+            fileResult = null
+            val file = data?.data
+            if (resultCode != Activity.RESULT_OK || file == null) { reply?.success(null); return }
+            try {
+                contentResolver.takePersistableUriPermission(file, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val name = contentResolver.query(file, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Arquivo"
+                reply?.success(mapOf("name" to name, "uri" to file.toString()))
+            } catch (_: Exception) { reply?.error("arquivo","Sem acesso ao arquivo",null) }
+            return
+        }
         if (requestCode != pickReq) return
         val res = pickResult; pickResult = null
         val uri = data?.data

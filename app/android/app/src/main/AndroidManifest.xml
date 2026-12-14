@@ -51,6 +51,7 @@
         </receiver>
 
         <!-- Vigia da agenda: avisa quando aparece compromisso novo -->
+        <service android:name=".RoutineJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".CalendarWatchJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"/>
 

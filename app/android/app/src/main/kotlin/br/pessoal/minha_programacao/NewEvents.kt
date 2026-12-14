@@ -89,7 +89,7 @@ object NewEvents {
     }
 
     private fun post(ctx: Context, added: List<Ev>) {
-        if (added.isEmpty()) return
+        if (added.isEmpty() || RoutineJob.quiet(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Compromissos novos", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "Quando aparece um compromisso novo na agenda"

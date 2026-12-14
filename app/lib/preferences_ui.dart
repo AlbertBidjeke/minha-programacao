@@ -146,6 +146,39 @@ Future<void> widgetEditor(
           padding: const EdgeInsets.all(18),
           children: [
             Text('Widget #$id', style: serif(24)),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final mode in const {
+                  'list': 'Lista',
+                  'next': 'Próximo',
+                  'week': 'Semana',
+                  'month': 'Mês',
+                  'travel': 'Viagens',
+                  'count': 'Contagem',
+                  'free': 'Dias livres',
+                  'auto': 'Automático',
+                }.entries)
+                  ChoiceChip(
+                    label: Text(mode.value),
+                    selected: (opts['mode'] ?? 'list') == mode.key,
+                    onSelected: (_) => refresh(() {
+                      opts['mode'] = mode.key;
+                      opts['today'] = false;
+                    }),
+                  ),
+              ],
+            ),
+            if (opts['mode'] == 'month')
+              const Text(
+                'Amplie o widget para visualizar a grade. A cor destaca dias ocupados e o sublinhado indica hoje.',
+              ),
+            if (opts['mode'] == 'count')
+              const Text('Estimativa atualizada periodicamente pelo Android.'),
+            if (opts['mode'] == 'auto')
+              const Text(
+                'Mostra viagem em andamento, depois o dia ou o próximo evento.',
+              ),
             const Text('Máximo de compromissos'),
             Wrap(
               spacing: 8,
@@ -159,7 +192,7 @@ Future<void> widgetEditor(
               ],
             ),
             for (final item in {
-              'today': 'Somente hoje',
+              if ((opts['mode'] ?? 'list') == 'list') 'today': 'Somente hoje',
               'private': 'Ocultar nomes e locais',
               'location': 'Mostrar local',
             }.entries)
