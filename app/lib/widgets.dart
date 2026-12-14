@@ -80,7 +80,8 @@ class Header extends StatelessWidget {
   final VoidCallback? onSearch;
   final String heading;
   final bool compact;
-  const Header({super.key,this.heading="Agenda",this.compact=false, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
+  final VoidCallback? create, pickDate;
+  const Header({super.key,this.create,this.pickDate,this.heading="Agenda",this.compact=false, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
 
   @override
   Widget build(BuildContext context) {
@@ -89,35 +90,25 @@ class Header extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children:[
-         Expanded(child:Text(heading,style:serif(28))),
-         IconButton(tooltip:'Compartilhar como imagem',onPressed:onShare,icon:Icon(Icons.ios_share,color:fg)),
-         IconButton(tooltip:'Buscar compromissos',onPressed:onSearch,icon:Icon(Icons.search,color:fg)),
-         IconButton(tooltip:'Ajustes',onPressed:onMenu,icon:Icon(Icons.settings_outlined,color:fg)),
+          Expanded(child:Text(heading,style:TextStyle(fontSize:26,fontWeight:FontWeight.w800,color:fg))),
+          IconButton(tooltip:'Buscar compromissos',onPressed:onSearch,icon:Icon(Icons.search,color:fg)),
+          IconButton(tooltip:'Ajustes',onPressed:onMenu,icon:Icon(Icons.settings_outlined,color:fg)),
         ]),
-        if(!compact)
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(children: [
+        const SizedBox(height:6),
+        Wrap(spacing:8,runSpacing:6,children:[
+          if(create!=null) FilledButton.icon(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:13),minimumSize:const Size(0,46)),onPressed:create,icon:const Icon(Icons.add,size:20),label:const Text('Novo evento')),
+          OutlinedButton.icon(style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:13),minimumSize:const Size(0,46),side:BorderSide(color:goldSoft)),onPressed:onShare,icon:const Icon(Icons.share,size:19),label:const Text('Compartilhar')),
+        ]),
+        if(!compact) ...[
+          const SizedBox(height:8),
+          Row(children:[
             _RoundBtn(icon: Icons.chevron_left, onTap: onPrev, label: 'Mês anterior'),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Column(children: [
-                  Text(period, textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg)),
-                  Text(year, style: TextStyle(color: fgSoft, fontSize: 14)),
-                ]),
-              ),
-            ),
-            TextButton(
-              onPressed: onToday,
-              style: TextButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
-              child: const Text('Mês atual'),
-            ),
-            const SizedBox(width: 8),
+            Expanded(child:TextButton(onPressed:pickDate,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),child:Text('${look.months==2?"${meses[start.month-1].substring(0,3)} – ${meses[start.month%12].substring(0,3)}":period}  $year',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.w700,color:fg)))),
+            TextButton(onPressed:onToday,style:TextButton.styleFrom(backgroundColor:gold.withValues(alpha:.09),padding:const EdgeInsets.symmetric(horizontal:10)),child:const Text('Mês atual')),
+            const SizedBox(width:5),
             _RoundBtn(icon: Icons.chevron_right, onTap: onNext, label: 'Próximo mês'),
           ]),
-        ),
+        ],
         if (look.showPhrases && tagline.trim().isNotEmpty) ...[
           const SizedBox(height: 10),
           Align(
@@ -221,7 +212,8 @@ class MonthPanel extends StatelessWidget {
   final Map<String, List<CalEvent>> byDay;
   final void Function(DateTime) onTapDay;
   final void Function(CalEvent,DateTime)? onMove;
-  const MonthPanel({super.key,this.onMove, required this.month, required this.byDay, required this.onTapDay});
+  final Color Function(CalEvent)? indicator;
+  const MonthPanel({super.key,this.indicator,this.onMove, required this.month, required this.byDay, required this.onTapDay});
 
   @override
   Widget build(BuildContext context) {
@@ -239,12 +231,25 @@ class MonthPanel extends StatelessWidget {
         right: col < 6 ? const BorderSide(color: line) : BorderSide.none,
         bottom: const BorderSide(color: line),
       );
-      if (d == null) return Container(decoration: BoxDecoration(border: border));
+      if (d == null) return indicator!=null?const SizedBox.shrink():Container(decoration: BoxDecoration(border: border));
       final evs = byDay[dayKey(d)] ?? const [];
       final isToday = sameDay(d, t);
       final has = evs.isNotEmpty;
       final c = has ? evs.first.color : null;
-      final tile = GestureDetector(
+      final tile = indicator!=null ? Semantics(
+        button:true,label:'${d.day} de ${meses[d.month-1]}, ${evs.length} compromissos',
+        excludeSemantics:true,child:InkWell(onTap:()=>onTapDay(d),borderRadius:BorderRadius.circular(12),
+          child:Container(margin:const EdgeInsets.all(2),decoration:BoxDecoration(
+            color:isToday?gold:has?indicator!(evs.first).withValues(alpha:.13):null,
+            borderRadius:BorderRadius.circular(12)),
+          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Text('${d.day}',style:TextStyle(fontSize:16,fontWeight:isToday||has?FontWeight.w800:FontWeight.w500,color:isToday?onAccent:fg)),
+            const SizedBox(height:3),
+            SizedBox(height:6,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+             for(final e in evs.take(3)) Container(width:6,height:6,margin:const EdgeInsets.symmetric(horizontal:1),decoration:BoxDecoration(color:isToday?onAccent:indicator!(e),shape:BoxShape.circle)),
+            ])),
+          ]))))
+      : GestureDetector(
         onTap: () => onTapDay(d),
         child: Container(
           decoration: BoxDecoration(border: border),
@@ -306,6 +311,18 @@ class MonthPanel extends StatelessWidget {
         });
     }
 
+    if(indicator!=null){
+      final total=byDay.entries.where((entry)=>entry.key.startsWith('${month.year}-${pad(month.month)}-')).length;
+      return Panel(padding:const EdgeInsets.all(10),child:Column(children:[
+        Padding(padding:const EdgeInsets.fromLTRB(6,2,6,12),child:Row(children:[
+          Expanded(child:Text(meses[month.month-1],style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:fg))),
+          Flexible(child:Text(total==0?'Mês livre':total==1?'1 dia ocupado':'$total dias ocupados',style:TextStyle(color:fgSoft,fontSize:13))),
+        ])),
+        Row(children:[for(final name in dsem)Expanded(child:FittedBox(fit:BoxFit.scaleDown,child:Text(name,style:TextStyle(color:fgSoft,fontWeight:FontWeight.w600))))]),
+        const SizedBox(height:5),
+        for(var r=0;r<cells.length/7;r++)SizedBox(height:MediaQuery.textScalerOf(context).scale(20)+26,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(int c=0;c<7;c++)Expanded(child:cell(cells[r*7+c],c))])),
+      ]));
+    }
     return Panel(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
       child: Column(

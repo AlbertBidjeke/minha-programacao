@@ -95,12 +95,12 @@ extension _Daily on _HomeState {
       label: const Text('Minha rotina'),
     ),
   );
-  void _createGap(DateTime a, DateTime b) {
+  void _createGap(DateTime a, DateTime b, {int minutes = 60}) {
     if (writable.isEmpty) {
       _toast('Escolha uma agenda com permissão de edição em Ajustes.');
       return;
     }
-    final hour = a.add(const Duration(hours: 1));
+    final hour = a.add(Duration(minutes: minutes));
     _edit(
       seed: Draft(
         writable.first['id'],

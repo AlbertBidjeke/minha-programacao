@@ -2,13 +2,19 @@
 
 Na tela **Hoje**, toque em **Abrir o Muse** para abrir o aplicativo externo. O atalho fica abaixo do título mesmo se o bloco de atalhos estiver oculto. Ele não envia o conteúdo da agenda ao Muse.
 
-[Ver a tela com dados de exemplo](docs/inicio-muse.png)
+[Hoje](docs/inicio-muse.png) · [Calendário](docs/calendario.png) · [Rotina](docs/rotina.png)
 
 Para começar, toque em **+** ou em um dia livre na aba **Calendário**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
 
 Você pode usar a agenda sem configurar nada. As opções de aparência ficam em **Ajustes → Personalização**. Os alertas ficam em **Ajustes → Notificações**.
 
-## Como usar a versão 2.1
+## Atalhos do dia a dia
+
+- Em **Calendário** ou **Rotina**, toque em **Compartilhar** ao lado de **Novo evento**. Confira a prévia e selecione o formato antes de enviar.
+- Em **Calendário**, toque no período entre as setas para ir a uma data. Toque em um dia ocupado para ver os compromissos ou criar outro no mesmo dia.
+- Em **Rotina**, toque na sugestão de horário para ver o dia ou no **+** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. Marque as tarefas dos próximos sete dias ali mesmo. Para uma série recorrente, cada tarefa aparece uma vez.
+
+## Como usar a agenda
 
 - **Hoje** mostra os próximos sete dias e a linha do tempo do dia escolhido. O selo Agora destaca os eventos em andamento. Toque em uma faixa para editar ou em um intervalo livre para reservar até uma hora. O botão + cria um evento no dia selecionado. A busca e o compartilhamento estão no Calendário. O tema Lavanda substitui o antigo padrão. Pôr do sol continua em Aparência.
 - **Muse** abre o aplicativo externo com um toque. Se ele gravar um evento em uma agenda sincronizada e visível no Android, volte ao app para conferir. Puxe a tela para atualizar se a sincronização ainda estiver em andamento.

@@ -5,56 +5,6 @@ import "model.dart";
 import 'planning.dart';
 import 'widgets.dart';
 
-class RoutineActions extends StatelessWidget {
-  final VoidCallback studio, create;
-  const RoutineActions({super.key, required this.studio, required this.create});
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: LayoutBuilder(
-      builder: (c, box) {
-        final narrow = box.maxWidth < MediaQuery.textScalerOf(c).scale(320);
-        final actions = [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: gold,
-              foregroundColor: onAccent,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            onPressed: create,
-            icon: const Icon(Icons.add),
-            label: const Text('Novo evento'),
-          ),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: fg,
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            onPressed: studio,
-            icon: const Icon(Icons.calendar_view_week_outlined),
-            label: const Text('Minha rotina'),
-          ),
-        ];
-        if (narrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [actions.first, const SizedBox(height: 8), actions.last],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: actions.first),
-            const SizedBox(width: 10),
-            Expanded(child: actions.last),
-          ],
-        );
-      },
-    ),
-  );
-}
-
 class DayOptions extends StatelessWidget {
   final DateTime day;
   final List<DateTime> slots;
