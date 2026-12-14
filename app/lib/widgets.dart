@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -123,29 +123,29 @@ class Header extends StatelessWidget {
             _RoundBtn(icon: Icons.more_horiz, onTap: onMenu, label: 'Menu'),
           ],
         ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Container(width: 2, height: 52, color: goldSoft),
-            const SizedBox(width: 12),
-            Icon(Icons.flight, color: gold, size: 40),
-            const SizedBox(width: 10),
+        const SizedBox(height: 14),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(children: [
+            _RoundBtn(icon: Icons.chevron_left, onTap: onPrev, label: 'Mês anterior'),
             Expanded(
-              child: GestureDetector(
-                onTap: onToday,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(period, style: TextStyle(fontSize: 16, color: fg)),
-                    Text(year, style: serif(30, color: gold)),
-                  ],
-                ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Column(children: [
+                  Text(period, textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg)),
+                  Text(year, style: TextStyle(color: fgSoft, fontSize: 14)),
+                ]),
               ),
             ),
-            _RoundBtn(icon: Icons.chevron_left, onTap: onPrev, label: 'Mês anterior'),
+            TextButton(
+              onPressed: onToday,
+              style: TextButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
+              child: const Text('Hoje'),
+            ),
             const SizedBox(width: 8),
             _RoundBtn(icon: Icons.chevron_right, onTap: onNext, label: 'Próximo mês'),
-          ],
+          ]),
         ),
         if (look.showPhrases && tagline.trim().isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -180,7 +180,7 @@ class _RoundBtn extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(width: 46, height: 46, child: Icon(icon, color: fg, size: 26)),
+        child: SizedBox(width: 48, height: 48, child: Icon(icon, color: fg, size: 26)),
       ),
     ),
   );
@@ -398,13 +398,14 @@ class EventCard extends StatelessWidget {
       TextSpan(text: '  ($dw)', style: const TextStyle(fontSize: 13.5)),
     ];
     if (t.key == 'travel') {
-      if (e.location.isNotEmpty)
+      if (e.location.isNotEmpty) {
         spans.add(
           TextSpan(
             text: '\n${e.location}',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         );
+      }
       spans.add(
         m != null
             ? TextSpan(
@@ -853,4 +854,38 @@ class _RenderFirstFit extends RenderBox with ContainerRenderObjectMixin<RenderBo
 
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) => false;
+}
+
+class SyncBar extends StatelessWidget {
+  final DateTime? lastSync;
+  final bool busy, failed;
+  final VoidCallback onRefresh;
+
+  const SyncBar({super.key, required this.lastSync, required this.busy,
+      required this.failed, required this.onRefresh});
+
+  @override
+  Widget build(BuildContext context) {
+    final time = lastSync;
+    final stamp = time == null ? '' :
+        '${sameDay(time, today()) ? '' : '${pad(time.day)}/${pad(time.month)} '}${pad(time.hour)}:${pad(time.minute)}';
+    final label = busy ? 'Lendo agenda…'
+        : failed ? (time == null ? 'Não foi possível ler a agenda' : 'Falha ao atualizar. Última leitura às $stamp')
+        : 'Agenda atualizada às $stamp';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(children: [
+        if (busy)
+          SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold))
+        else
+          Icon(failed ? Icons.sync_problem : Icons.check_circle_outline, color: failed ? gold : fgSoft, size: 19),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, semanticsLabel: label, style: TextStyle(fontSize: 14, color: fgSoft))),
+        if (failed && !busy)
+          TextButton(onPressed: onRefresh, child: const Text('Tentar de novo'))
+        else
+          IconButton(tooltip: 'Atualizar agenda', onPressed: busy ? null : onRefresh, icon: const Icon(Icons.refresh)),
+      ]),
+    );
+  }
 }

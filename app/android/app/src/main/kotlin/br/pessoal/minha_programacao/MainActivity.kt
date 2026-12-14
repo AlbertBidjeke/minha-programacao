@@ -2,6 +2,7 @@ package br.pessoal.minha_programacao
 
 import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ComponentName
@@ -50,11 +51,20 @@ class MainActivity : FlutterActivity() {
                     "request" -> requestCalendar(result)
                     "openSettings" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))); result.success(true) }
                     "openSync" -> { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)); result.success(true) }
-                    "calendars" -> result.success(CalendarReader.calendars(this))
+                    "openNotifications" -> {
+                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                        result.success(true)
+                    }
+                    "calendars" -> background(result) {
+                        CalendarReader.calendars(this)
+                    }
                     "events" -> {
                         val from = call.argument<Number>("from")!!.toLong()
                         val to = call.argument<Number>("to")!!.toLong()
-                        result.success(CalendarReader.events(this, from, to).map { it.toMap() })
+                        background(result) {
+                            CalendarReader.events(this, from, to).map { it.toMap() }
+                        }
                     }
                     "openEvent" -> {
                         val id = call.argument<Number>("id")!!.toLong()
@@ -66,8 +76,7 @@ class MainActivity : FlutterActivity() {
                     "setHidden" -> {
                         val ids = (call.argument<List<Any>>("ids") ?: emptyList()).map { it.toString() }.toSet()
                         CalendarReader.prefs(this).edit().putStringSet("hidden", ids).apply()
-                        AgendaWidget.updateAll(this)
-                        result.success(true)
+                        background(result) { AgendaWidget.updateAll(this); true }
                     }
 
                     // --- widget ---
@@ -94,7 +103,7 @@ class MainActivity : FlutterActivity() {
 
                     // --- compromissos novos ---
                     "newEvents" -> background(result) {
-                        NewEvents.scan(this)
+                        NewEvents.scanAndNotify(this)
                         mapOf("ids" to NewEvents.newIds(this).toList(), "notify" to NewEvents.notifyEnabled(this))
                     }
                     "clearNew" -> { NewEvents.clear(this); result.success(true) }
@@ -111,7 +120,7 @@ class MainActivity : FlutterActivity() {
                     "openMuse" -> result.success(Links.openMuse(this))
                     "newEvent" -> { Links.newEvent(this); result.success(true) }
                     "openMap" -> { Links.openMap(this, call.argument<String>("place")!!); result.success(true) }
-                    "testWeekly" -> { Weekly.post(this); result.success(true) }
+                    "testWeekly" -> background(result) { Weekly.post(this); true }
 
                     // --- fotos ---
                     "pickPhoto" -> {
@@ -163,7 +172,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Roda fora da tela principal (internet) e devolve o resultado ao app. */
+    /** Roda fora da tela principal e devolve o resultado ao app. */
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         Thread {
             try {
@@ -177,13 +186,18 @@ class MainActivity : FlutterActivity() {
 
     /* ---------------- permissões ---------------- */
     private fun askNotif(result: MethodChannel.Result, then: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 33 || notifResult != null) {
+            result.success(false)
+            return
+        }
         notifResult = result
         notifThen = then
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notifReq)
     }
 
-    private fun notifGranted() = Build.VERSION.SDK_INT < 33 ||
-        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    private fun notifGranted() = getSystemService(NotificationManager::class.java).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     /** "granted", "ask" (ainda dá para pedir) ou "blocked" (só pelas configurações) */
     private fun status(): String {

@@ -34,11 +34,20 @@ object NewEvents {
 
     /** Ids dos compromissos destacados como NOVO no app. */
     fun newIds(ctx: Context): Set<String> = p(ctx).getStringSet("newIds", emptySet()) ?: emptySet()
+    @Synchronized
     fun clear(ctx: Context) = p(ctx).edit().putStringSet("newIds", emptySet()).apply()
 
     /** Compara a agenda com a última vez e devolve o que apareceu de novo. */
     @Synchronized
-    fun scan(ctx: Context): List<Ev> {
+    fun scanAndNotify(ctx: Context) {
+        // A tela e o JobService disputam a mesma lista de conhecidos.
+        val added = scan(ctx)
+        if (notifyEnabled(ctx) && ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+            post(ctx, added)
+        }
+    }
+
+    private fun scan(ctx: Context): List<Ev> {
         if (!CalendarReader.granted(ctx)) return emptyList()
         val today = LocalDate.now()
         val zone = ZoneId.systemDefault()
@@ -69,7 +78,7 @@ object NewEvents {
         ctx.getSystemService(JobScheduler::class.java).schedule(job)
     }
 
-    fun post(ctx: Context, added: List<Ev>) {
+    private fun post(ctx: Context, added: List<Ev>) {
         if (added.isEmpty()) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Compromissos novos", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -102,8 +111,7 @@ class CalendarWatchJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             try {
-                val added = NewEvents.scan(this)
-                if (NewEvents.notifyEnabled(this)) NewEvents.post(this, added)
+                NewEvents.scanAndNotify(this)
                 AgendaWidget.updateAll(this)
             } catch (_: Exception) {
             } finally {

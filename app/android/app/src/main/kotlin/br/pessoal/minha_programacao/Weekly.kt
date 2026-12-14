@@ -52,9 +52,8 @@ object Weekly {
         val nextMonday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
         val from = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val to = nextMonday.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val evs = if (CalendarReader.granted(ctx))
-            CalendarReader.visibleEvents(ctx, from, to).filter { !it.lastDate.isBefore(today) && it.startDate.isBefore(nextMonday) }
-        else emptyList()
+        val evs = CalendarReader.visibleEvents(ctx, from, to)
+            .filter { !it.lastDate.isBefore(today) && it.startDate.isBefore(nextMonday) }
 
         val title: String
         val text: String
@@ -96,9 +95,19 @@ class WeeklyReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             Weekly.ACTION -> if (Weekly.enabled(ctx)) {
-                Weekly.post(ctx)
+                // Uma falha de leitura nesta semana não cancela o próximo resumo.
                 Weekly.schedule(ctx)
-                AgendaWidget.updateAll(ctx)
+                val pending = goAsync()
+                Thread {
+                    try {
+                        if (Weekly.enabled(ctx) && CalendarReader.granted(ctx)) Weekly.post(ctx)
+                        AgendaWidget.updateAll(ctx)
+                    } catch (e: Exception) {
+                        android.util.Log.w("Weekly", "Resumo indisponível", e)
+                    } finally {
+                        pending.finish()
+                    }
+                }.start()
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 if (Weekly.enabled(ctx)) Weekly.schedule(ctx)

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /* ---------------------------------------------------------------------------
    Cores
@@ -212,4 +212,12 @@ List<CalEvent> demoEvents() {
     }
   }
   return (inRange: inRange, byDay: byDay);
+}
+
+/// A lista já está em ordem de início. O fim de um evento com hora é exclusivo.
+CalEvent? nextEvent(List<CalEvent> events, DateTime now) {
+  final day = dayOnly(now);
+  return events.where((e) => e.allDay
+      ? !e.lastDay.isBefore(day)
+      : e.end.isAfter(now) || !e.start.isBefore(now)).firstOrNull;
 }
