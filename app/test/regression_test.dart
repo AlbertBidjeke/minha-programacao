@@ -335,6 +335,12 @@ void main() {
         calls.where((c) => c.method == 'saveEvent').length,
         confirm ? 1 : 0,
       );
+      if (!confirm) {
+        expect(
+          t.widget<TextField>(find.byType(TextField).first).controller!.text,
+          'Auditoria',
+        );
+      }
       if (confirm) {
         final data = calls.firstWhere((c) => c.method == 'saveEvent').arguments;
         expect(data['title'], 'Auditoria');

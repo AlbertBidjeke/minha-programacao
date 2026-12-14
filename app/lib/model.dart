@@ -55,7 +55,7 @@ class EvType {
 }
 
 final types = <EvType>[
-  EvType('travel', RegExp(r'viage|voo|v[ôo]o|aeroporto|auditoria|visita t[ée]cnica|trip|flight', caseSensitive: false),
+  EvType('travel', RegExp(r'viage|hotel|hospedagem|embarque|passagem a[ée]rea|voo|v[ôo]o|aeroporto|auditoria|visita t[ée]cnica|trip|flight', caseSensitive: false),
       Icons.flight, Scene.beach, 'viagem de trabalho', 'viagens de trabalho'),
   EvType('off', RegExp(r'folga|f[ée]rias|descanso|day ?off|feriado|recesso', caseSensitive: false),
       Icons.hotel, Scene.none, 'dia de folga', 'dias de folga', countDays: true),

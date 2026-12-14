@@ -87,17 +87,17 @@ void main() {
       tester.widget<Header>(find.byType(Header)).start,
       DateTime(first.year, first.month + 1),
     );
-    await tester.tap(find.text('Hoje'));
+    await tester.tap(find.text('Mês atual'));
     await tester.pumpAndSettle();
     expect(tester.widget<Header>(find.byType(Header)).start, first);
-    await tester.tap(find.text('Início'));
+    await tester.tap(find.text('Hoje'));
     await tester.pumpAndSettle();
     fail = true;
     await tester.tap(find.byTooltip('Atualizar agenda'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Última leitura'), findsOneWidget);
     expect(find.byType(HeroCard), findsOneWidget);
-    await tester.tap(find.text('Ajustes'));
+    await tester.tap(find.byTooltip('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Notificações desativadas no Android'));
     await tester.pumpAndSettle();

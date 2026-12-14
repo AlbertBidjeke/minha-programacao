@@ -98,13 +98,13 @@ void main() {
 
   testWidgets('Início e Agenda sem ajustes ou atalhos duplicados', (t) async {
     await fixture.start(t, h: 1700, width: 330);
-    for (final tab in ['Início', 'Agenda']) {
+    for (final tab in ['Hoje', 'Agenda']) {
       await tap(t, tab);
       expect(find.text('Novo evento'), findsOneWidget);
       expect(find.text('Minha rotina'), findsOneWidget);
       expect(
         find.text('Abrir o Muse'),
-        tab == 'Início' ? findsOneWidget : findsNothing,
+        tab == 'Hoje' ? findsOneWidget : findsNothing,
       );
       for (final label in [
         'Editar início',
@@ -160,7 +160,8 @@ void main() {
     t,
   ) async {
     await fixture.start(t, h: 1200);
-    await tap(t, 'Ajustes');
+    await t.tap(find.byTooltip('Ajustes'));
+    await t.pumpAndSettle();
     expect(find.text('Avisos inteligentes'), findsNothing);
     expect(find.text('Eventos por lista no Início'), findsNothing);
     await tap(t, 'Personalização');
@@ -184,7 +185,8 @@ void main() {
   });
   testWidgets('perfil preserva gestos e muda visual da agenda', (t) async {
     await fixture.start(t, h: 1800);
-    await tap(t, 'Ajustes');
+    await t.tap(find.byTooltip('Ajustes'));
+    await t.pumpAndSettle();
     await tap(t, 'Personalização');
     await tap(t, 'Visualização e gestos');
     await tap(t, 'Lista');

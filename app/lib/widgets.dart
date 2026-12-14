@@ -78,7 +78,9 @@ class Header extends StatelessWidget {
   final String tagline;
   final VoidCallback onPrev, onNext, onToday, onMenu, onShare;
   final VoidCallback? onSearch;
-  const Header({super.key, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
+  final String heading;
+  final bool compact;
+  const Header({super.key,this.heading="Agenda",this.compact=false, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
 
   @override
   Widget build(BuildContext context) {
@@ -86,45 +88,13 @@ class Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                border: Border.all(color: fg, width: 3),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.calendar_view_month, color: fg, size: 28),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(look.title, style: serif(34)),
-                  ),
-                  if (look.subtitle.trim().isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(look.subtitle, style: serif(15.5)),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            _RoundBtn(icon: Icons.share, onTap: onShare, label: 'Compartilhar como imagem'),
-            const SizedBox(width: 8),
-            _RoundBtn(icon: onSearch == null ? Icons.more_horiz : Icons.search, onTap: onSearch ?? onMenu, label: onSearch == null ? 'Menu' : 'Buscar compromissos'),
-          ],
-        ),
-        const SizedBox(height: 14),
+        Row(children:[
+         Expanded(child:Text(heading,style:serif(28))),
+         IconButton(tooltip:'Compartilhar como imagem',onPressed:onShare,icon:Icon(Icons.ios_share,color:fg)),
+         IconButton(tooltip:'Buscar compromissos',onPressed:onSearch,icon:Icon(Icons.search,color:fg)),
+         IconButton(tooltip:'Ajustes',onPressed:onMenu,icon:Icon(Icons.settings_outlined,color:fg)),
+        ]),
+        if(!compact)
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(children: [
@@ -142,7 +112,7 @@ class Header extends StatelessWidget {
             TextButton(
               onPressed: onToday,
               style: TextButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
-              child: const Text('Hoje'),
+              child: const Text('Mês atual'),
             ),
             const SizedBox(width: 8),
             _RoundBtn(icon: Icons.chevron_right, onTap: onNext, label: 'Próximo mês'),
@@ -194,7 +164,8 @@ class HeroCard extends StatelessWidget {
   final CalEvent e;
   final VoidCallback onTap;
   final DateTime? reference;
-  const HeroCard({super.key, this.reference, required this.e, required this.onTap});
+  final String? remaining;
+  const HeroCard({super.key,this.remaining, this.reference, required this.e, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final t = reference ?? today();
@@ -223,7 +194,7 @@ class HeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(when.toUpperCase(), style: TextStyle(color: fgSoft, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
+                  Text([when.toUpperCase(),?remaining].join('  ·  '), style: TextStyle(color: fgSoft, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
                     e.title,

@@ -1,12 +1,20 @@
 # Minha Programação
 
-No **Início**, toque em **Abrir o Muse** para abrir o aplicativo externo. O atalho fica abaixo do título mesmo se o bloco de atalhos estiver oculto. Ele não envia o conteúdo da agenda ao Muse.
+Na tela **Hoje**, toque em **Abrir o Muse** para abrir o aplicativo externo. O atalho fica abaixo do título mesmo se o bloco de atalhos estiver oculto. Ele não envia o conteúdo da agenda ao Muse.
 
 [Ver a tela com dados de exemplo](docs/inicio-muse.png)
 
 Para começar, toque em **Novo evento** ou em um dia livre na aba **Agenda**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
 
 Você pode usar a agenda sem configurar nada. As opções de aparência ficam em **Ajustes → Personalização**. Os alertas ficam em **Ajustes → Notificações**.
+
+## Como usar a versão 2.0
+
+- **Hoje** mostra o próximo compromisso, a hora atual e os próximos sete dias. Toque em um dia para ver os horários. O sinal de mais em um intervalo livre abre o formulário com até uma hora preenchida. O cálculo considera as agendas visíveis e o horário de trabalho.
+- **Agenda** alterna entre dia, semana e mês. Quem usa o perfil de lista vê Lista no lugar de Mês. Na linha do tempo, arraste os pontos para mover um compromisso ou as setas para mudar a duração em passos de 15 minutos. Também é possível tocar no compromisso e usar os botões de ajuste. Confira a data e confirme. Use o editor do celular para séries e convites.
+- **Viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
+- **Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
+- **Minha rotina → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Toque em **Copiar e abrir o Muse** e cole o texto no aplicativo externo. Para simplesmente abrir o Muse, use o botão de Hoje.
 
 ## Personalize o app
 
@@ -38,7 +46,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 | Ideia | Como usar |
 |---|---|
-| 17 | Confira os conflitos no Início e durante a edição. A verificação usa os eventos carregados e visíveis. |
+| 17 | Confira os conflitos em Hoje e durante a edição. A verificação usa os eventos carregados e visíveis. |
 | 18 | Resumo → Encontrar uma pausa filtra dias livres e finais de semana no período. |
 | 19 | Minha rotina → Planejar semana mostra as opções em intervalos de 15 minutos. Expanda o dia e escolha um horário para revisar. |
 | 20 | Abra Regras para definir janela diária, duração e dias úteis. |

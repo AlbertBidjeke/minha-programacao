@@ -157,3 +157,35 @@ List<List<CalEvent>> itineraries(List<CalEvent> items) {
 List<Map> plannerCalendars(List<Map> writable, Set<int>? selected) => writable
     .where((c) => selected == null || selected.contains(c['id']))
     .toList();
+
+List<Map> preferredCalendars(List<Map> calendars, Map? preferred) {
+  if (preferred == null) return calendars;
+  final match = calendars
+      .where(
+        (c) =>
+            c['id'] == preferred['id'] && c['account'] == preferred['account'],
+      )
+      .firstOrNull;
+  return match == null
+      ? calendars
+      : [match, ...calendars.where((c) => c != match)];
+}
+
+List<String> preparationFor(CalEvent e) {
+  final text = '${e.title} ${e.desc}'.toLowerCase();
+  return [
+    if (RegExp('voo|flight|aeroporto|embarque').hasMatch(text)) ...[
+      'Fazer check-in',
+      'Separar documento e cartão de embarque',
+      'Conferir franquia de bagagem',
+    ],
+    if (RegExp('auditoria|visita t[ée]cnica').hasMatch(text)) ...[
+      'Revisar documentação',
+      'Confirmar acesso com o responsável',
+    ],
+    if (e.days > 1 || RegExp('hotel|hospedagem').hasMatch(text))
+      'Confirmar hospedagem',
+    'Planejar o deslocamento',
+    'Conferir horário de saída',
+  ];
+}
