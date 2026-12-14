@@ -120,11 +120,11 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
         val current=!e.allDay && e.begin<=now && e.end>now
         val (bg,icon)=when {
             hide -> R.drawable.daily_grape to "●"
+            AgendaWidget.isTrip(e, style) -> R.drawable.daily_mint to "✈"
             style?.optString("category")=="health" || Regex("consulta|médic|dentista",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_sky to "🩺"
             e.title.contains("caf",true) -> R.drawable.daily_grape to "☕"
             Regex("manicure|salão|unha",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_peach to "💅"
             Regex("jantar|almoço",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_rose to "🍴"
-            AgendaWidget.isTrip(e) -> R.drawable.daily_mint to "✈"
             else -> R.drawable.daily_grape to "◆"
         }
         val name=if(hide) "Ocupado" else style?.optString("name").orEmpty().ifBlank { e.title }
@@ -312,7 +312,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
             "tomorrow" -> items.filter { it.on(today.plusDays(1)) }
             "travel","special" -> active.filter {
                 val category=data.styles.optJSONObject(it.key())?.optString("category").orEmpty()
-                if(mode=="travel") (if(category.isBlank()) AgendaWidget.isTrip(it) else category=="travel")
+                if(mode=="travel") AgendaWidget.isTrip(it, data.styles.optJSONObject(it.key()))
                 else category in listOf("bday","wedding") || Regex("aniversário|aniversario|casamento|bodas|niver|birthday",RegexOption.IGNORE_CASE).containsMatchIn(it.title)
             }
             "next" -> future.take(1)

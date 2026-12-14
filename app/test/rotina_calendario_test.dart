@@ -11,6 +11,14 @@ import 'regression_test.dart' as f;
 
 void main() {
   Future<void> tap(WidgetTester t, String name) async {
+    if (find.text(name).hitTestable().evaluate().isEmpty) {
+      await t.scrollUntilVisible(
+        find.text(name),
+        170,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+    }
     await t.tap(find.text(name).hitTestable().first);
     await t.pumpAndSettle();
   }
@@ -21,6 +29,7 @@ void main() {
     ) async {
       await f.start(t, width: 320, h: 720, events: [f.ev(today())]);
       await tap(t, tab);
+      if (tab == 'Rotina') await tap(t, 'Mais opções');
       expect(find.byIcon(Icons.share), findsOneWidget);
       expect(find.byIcon(Icons.ios_share), findsNothing);
       await tap(t, 'Compartilhar');
@@ -52,7 +61,10 @@ void main() {
       await tap(t, 'Rotina');
       expect(find.text('Comprar bilhete'), findsOneWidget);
       await tap(t, 'Comprar bilhete');
-      expect(find.text('Tarefas da semana · 1/1'), findsOneWidget);
+      expect(
+        t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
       final prefs = await SharedPreferences.getInstance();
       expect(
         jsonDecode(prefs.getString('studio')!)['item.1:1']['tasks'][0]['done'],
@@ -61,6 +73,69 @@ void main() {
       expect(f.calls.where((c) => c.method == 'saveEvent'), isEmpty);
     },
   );
+  testWidgets('Prioriza pendências e identifica a data do compromisso', (
+    t,
+  ) async {
+    await f.start(
+      t,
+      width: 320,
+      h: 700,
+      events: [f.ev(plusDays(today(), 1), title: 'Dentista')],
+      studio: jsonEncode({
+        'item.1:1': {
+          'tasks': [
+            for (final name in ['A', 'B', 'C', 'Levar exames'])
+              {'name': name, 'done': name != 'Levar exames'},
+          ],
+        },
+      }),
+    );
+    await tap(t, 'Rotina');
+    await tap(t, dsem[plusDays(today(), 1).weekday - 1]);
+    expect(find.text('3 de 4 tarefas feitas'), findsOneWidget);
+    expect(find.textContaining('Dentista'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('Levar exames')).dy,
+      lessThan(t.getTopLeft(find.text('A')).dy),
+    );
+
+    expect(find.text('C'), findsOneWidget);
+    await tap(t, 'Levar exames');
+    expect(find.text('4 de 4 tarefas feitas'), findsOneWidget);
+    expect(find.text('Tudo feito!'), findsOneWidget);
+  });
+  testWidgets('Dia sem tarefas mostra só ações essenciais e a próxima viagem', (
+    t,
+  ) async {
+    await f.start(
+      t,
+      width: 320,
+      h: 640,
+      events: [f.ev(plusDays(today(), 1), title: 'Voo para Recife')],
+    );
+    await tap(t, 'Rotina');
+    await t.scrollUntilVisible(
+      find.text('Viagens'),
+      140,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Viagens'), findsOneWidget);
+    expect(find.text('Agendar'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Editar em lote'), findsNothing);
+    await t.scrollUntilVisible(
+      find.text('Mais opções'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+    await tap(t, 'Mais opções');
+    expect(find.text('Resumo'), findsOneWidget);
+    expect(find.text('Dias livres'), findsNothing);
+    await tap(t, 'Mais opções');
+    expect(find.text('Resumo'), findsNothing);
+  });
   testWidgets(
     'Mesmo em dia ocupado é possível criar um evento na data tocada',
     (t) async {

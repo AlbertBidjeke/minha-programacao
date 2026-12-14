@@ -756,6 +756,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     void share() => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.');
     final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
+    final summary = tab == 2 && covered ? ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
+                  if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
+                  if (look.showSummary) ...[
+                    const SizedBox(height: 14),
+                    SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
+                  ],
+                  const SizedBox(height: 16),
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Dias livres', style: serif(24)),
+                    const SizedBox(height: 12),
+                    for (final m in [m1, if (look.months == 2) m2])
+                      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
+                        title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
+                  ])),
+                  ]) : null;
     return Scaffold(
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab, onDestinationSelected: _changeTab,
@@ -764,7 +779,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Hoje'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendário'),
-          NavigationDestination(icon: Icon(Icons.layers_outlined), selectedIcon:Icon(Icons.layers),label:'Rotina'),
+          NavigationDestination(icon: Icon(Icons.checklist_rounded), selectedIcon:Icon(Icons.checklist_rounded),label:'Rotina'),
         ],
       ),
       body: Background(
@@ -780,11 +795,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               children: [
                 if (tab == 0)
                   _greetingBar(now)
+                else if(tab==2 && !demo) _routineHeader(now)
                 else
                   Header(start:start, create:demo?null:_newEvent,pickDate:_pickDate, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==2||agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (tab == 0 && !demo)
-                  HomeMuseBar(open:_openMuse),
+                  HomeMuseBar(open:_openMuse, speak:_speak),
                 if (!demo && (syncFailed || syncing))
                   SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
@@ -841,23 +857,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
                 ],
                 if(tab==2)...[
-                  if(!demo)..._routineItems(evs,now),
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
-                  if(covered)ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
-                  if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
-                  if (look.showSummary) ...[
-                    const SizedBox(height: 14),
-                    SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
-                  ],
-                  const SizedBox(height: 16),
-                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Dias livres', style: serif(24)),
-                    const SizedBox(height: 12),
-                    for (final m in [m1, if (look.months == 2) m2])
-                      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
-                        title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
-                  ])),
-                  ]),
+                  if(!demo)..._routineItems(evs,now,summary,share) else ?summary,
                 ],
               ],
             ),
@@ -1002,15 +1003,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por texto e organizar viagens.\n\n'
-                      '✈️  Viagem: use "Viagem" ou "Auditoria" no nome\n'
+                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por voz e organizar viagens.\n\n'
+                      '✈️  Viagem: voos, trechos e hospedagens são reconhecidos automaticamente\n'
                       '🛏️  Folga: "Folga", "Férias" ou "Feriado"\n'
                       '🎓  Formatura   💍  Casamento   🎂  Aniversário\n'
                       '🎨  A cor que você escolher no evento aparece aqui\n'
                       '📍  O local do evento aparece em destaque\n'
                       '👆  Toque num cartão para abrir no Google Agenda ou escolher uma foto\n'
                       '📤  Botão de compartilhar (no topo): manda a programação como imagem\n'
-                      '✨  Botão "Abrir o Muse": peça ao Muse para mudar a agenda; o que for novo ganha a etiqueta NOVO\n'
+                      '✨  Use "Falar" para ditar e revisar o pedido ou "Abrir o Muse" para entrar direto\n'
                       '🗺️  Toque num cartão com endereço e escolha "Ver o caminho no mapa"',
                       style: TextStyle(fontSize: 14.5, height: 1.55, color: fgSoft),
                     ),

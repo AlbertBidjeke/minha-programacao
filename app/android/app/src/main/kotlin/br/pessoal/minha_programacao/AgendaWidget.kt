@@ -34,8 +34,12 @@ open class AgendaWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private val tripPattern = Regex("viage|hotel|hospedagem|embarque|passagem a[ée]rea|voo|vôo|aeroporto|auditoria|visita t[ée]cnica|trip|flight",RegexOption.IGNORE_CASE)
-        fun isTrip(e: Ev) = tripPattern.containsMatchIn(e.title+" "+e.desc)
+        fun isTrip(e: Ev) = TripDetector.matches(e.title, e.desc, e.location)
+        fun isTrip(e: Ev, style: org.json.JSONObject?): Boolean {
+            val category = style?.optString("category").orEmpty()
+            return if (category.isBlank() || category == "null") isTrip(e) else category == "travel"
+        }
+
         private val rows = arrayOf(
             intArrayOf(R.id.row1, R.id.bar1, R.id.title1, R.id.sub1, R.id.when1),
             intArrayOf(R.id.row2, R.id.bar2, R.id.title2, R.id.sub2, R.id.when2),
@@ -122,10 +126,7 @@ open class AgendaWidget : AppWidgetProvider() {
             val active = loaded.filter { it.activeOrFuture(today,now) }
             val styles = org.json.JSONObject(CalendarReader.prefs(ctx).getString("styles","{}")!!)
             fun style(e: Ev) = styles.optJSONObject("${e.calendarId}:${e.eventId}")
-            val travel = active.filter {
-                val category = style(it)?.optString("category").orEmpty()
-                if (category.isEmpty()) isTrip(it) else category=="travel"
-            }
+            val travel = active.filter { isTrip(it, style(it)) }
             val evs = when (mode) {
                 "week" -> active.filter { it.startDate <= today.plusDays(7L-today.dayOfWeek.value) }
                 "month" -> active.filter { it.startDate < today.withDayOfMonth(1).plusMonths(1) }

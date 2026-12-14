@@ -132,6 +132,10 @@ void main() {
       }
     }
     await tap(t, 'Rotina');
+    expect(find.text('Criar por voz'), findsNothing);
+    expect(find.text('Editar em lote'), findsNothing);
+    expect(find.text('Histórico e lixeira'), findsNothing);
+    await tap(t, 'Mais opções');
     expect(find.text('Criar por voz'), findsOneWidget);
     expect(find.text('Perfis'), findsNothing);
   });
@@ -191,6 +195,7 @@ void main() {
   ) async {
     await fixture.start(t, speech: 'Dentista amanhã às 11h');
     await tap(t, 'Rotina');
+    await tap(t, 'Mais opções');
     await tap(t, 'Criar por voz');
     await tap(t, 'Revisar na agenda');
     expect(find.text('Dentista'), findsOneWidget);
@@ -232,7 +237,15 @@ void main() {
         events: [fixture.ev(fixture.now, title: 'Viagem teste')],
       );
       await tap(t, 'Rotina');
-      await tap(t, page);
+      if (page == 'Planejar semana' ||
+          page == 'Editar em lote' ||
+          page == 'Histórico e lixeira') {
+        await tap(t, 'Mais opções');
+      }
+      await tap(
+        t,
+        {'Agenda a dois': 'A dois', 'Minhas viagens': 'Viagens'}[page] ?? page,
+      );
       expect(find.text(page), findsOneWidget);
       expect(t.takeException(), isNull);
     });
@@ -267,6 +280,7 @@ void main() {
         ],
       );
       await tap(t, 'Rotina');
+      await tap(t, 'Mais opções');
       await tap(t, 'Editar em lote');
       await tap(t, 'Visita A');
       await tap(t, 'Visita B');

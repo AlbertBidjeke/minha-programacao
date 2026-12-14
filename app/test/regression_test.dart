@@ -28,6 +28,7 @@ List<MethodCall> calls = [];
 Future<void> start(
   WidgetTester tester, {
   List<Map> events = const [],
+  List<Map>? calendarList,
   List<int> ids = const [],
   List<String>? homeOrder,
   String? action,
@@ -110,7 +111,7 @@ Future<void> start(
       case 'saveEvent':
         return 42;
       case 'calendars':
-        return [
+        return calendarList ?? [
           {
             'id': 1,
             'writable': true,
@@ -248,6 +249,8 @@ void main() {
       ],
     );
     await t.tap(find.text('Rotina'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mais opções'));
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('Resumo'));
     await t.pumpAndSettle();

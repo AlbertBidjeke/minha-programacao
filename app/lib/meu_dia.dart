@@ -23,7 +23,20 @@ String _greeting(int hour) => hour < 6
   final name = e.title.toLowerCase();
   final (color, glyph) = switch (e.type.key) {
     'health' => (0xff61adff, Icons.medical_services_outlined),
-    'travel' => (0xff6bcab5, Icons.flight),
+    'travel' => (
+      0xff6bcab5,
+      switch (name) {
+        _
+            when RegExp(
+              r'\b(hotel|pousada|hospedagem|airbnb|pernoite|hostel)\b',
+            ).hasMatch('$name ${e.location.toLowerCase()}') =>
+          Icons.hotel_outlined,
+        _ when RegExp(r'[oô]nibus|rodovi[aá]ria').hasMatch(name) =>
+          Icons.directions_bus_outlined,
+        _ when RegExp(r'\btrem\b').hasMatch(name) => Icons.train_outlined,
+        _ => Icons.flight,
+      },
+    ),
     'bday' => (0xffee87af, Icons.cake_outlined),
     'wedding' => (0xffeb94c3, Icons.diamond_outlined),
     'work' => (0xff86a7ed, Icons.work_outline),
@@ -316,6 +329,7 @@ extension _MeuDia on _HomeState {
     final upcoming = selectedDay == 0
         ? list.where((e) => !e.allDay && e.start.isAfter(now)).firstOrNull
         : null;
+    final trip = list.where((e) => e.type.key == 'travel').firstOrNull;
     final conflicts = conflictingEvents(list);
     final entries = <Widget>[];
     DateTime? last;
@@ -374,11 +388,14 @@ extension _MeuDia on _HomeState {
                 ),
               ),
             ),
-            if (!demo)
-              IconButton.filledTonal(
-                tooltip: 'Criar por voz',
-                onPressed: _speak,
-                icon: const Icon(Icons.mic_none_rounded),
+            if (!demo && trip != null)
+              TextButton.icon(
+                icon: const Icon(Icons.luggage_outlined, size: 20),
+                label: const Text('Roteiro'),
+                onPressed: () => _page(
+                  'Roteiro da viagem',
+                  (c, r) => _tripContent(c, r, focus: trip),
+                ),
               ),
             if (!demo)
               IconButton.filled(
