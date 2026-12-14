@@ -11,14 +11,16 @@ Toque em **Falar** ao lado de **Abrir o Muse** ou em **Rotina → Mais opções 
 
 [Ícone](docs/icone.png) · [Pedido por voz](docs/voz.png) · [Hoje](docs/inicio-muse.png) · [Calendário](docs/calendario.png) · [Rotina](docs/rotina.png)
 
-Para começar, toque em **+** ou em um dia livre na aba **Calendário**. Abra **Minha rotina** para criar por voz, planejar a semana e organizar viagens.
+Para começar, toque em **+** ou selecione um dia na aba **Calendário** e toque em **Novo evento**. Abra **Minha rotina** para criar por voz, planejar a semana e organizar viagens.
 
 Você pode usar a agenda sem configurar nada. As opções de aparência ficam em **Ajustes → Personalização**. Os alertas ficam em **Ajustes → Notificações**.
 
 ## Atalhos do dia a dia
 
-- Em **Calendário**, toque em **Compartilhar** ao lado de **Novo evento**. Na **Rotina**, ambos ficam em **Mais opções**. Confira a prévia e selecione o formato antes de enviar.
-- Em **Calendário**, toque no período entre as setas para ir a uma data. Toque em um dia ocupado para ver os compromissos ou criar outro no mesmo dia.
+- Em **Calendário**, toque em **Compartilhar** no topo. Na **Rotina**, ambos ficam em **Mais opções**. Confira a prévia e selecione o formato antes de enviar.
+- Em **Calendário**, toque no mês para escolher uma data ou nas setas para mudar de mês. A data selecionada fica preenchida e a data de hoje recebe um contorno quando você seleciona outro dia. Toque numa data para consultar a lista abaixo da grade. Use **Ver dia** para abrir a linha do tempo. A opção **Mês atual** volta para hoje.
+- Em [Horários livres](docs/horarios-livres.png), escolha a duração. Em telas menores, o botão se chama **Livres**. O app procura por sete dias a partir da data selecionada ou de hoje se a data já passou. A busca usa as agendas visíveis e respeita as preferências de **Rotina → Mais opções → Planejar semana**. Cada dia mostra até três sugestões. Use **Ver todos** para conferir os outros horários. Toque em um horário para revisar a data, o título e a agenda antes de salvar.
+- Alterne entre [Dia](docs/dia.png), [Semana](docs/semana.png) e [Mês](docs/calendario.png) para manter a data em foco. Se tiver dois meses configurados, expanda o segundo abaixo dos compromissos. Em modo completo, **Todos os compromissos** mostra a lista do período.
 - Em **Rotina**, toque na sugestão de horário para ver o dia ou em **Agendar** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. Toque em um dos sete dias para consultar suas tarefas. Volte ao dia de hoje para ver a semana.
 - Em **Rotina → Adicionar tarefa**, anote uma tarefa para o dia selecionado. Se quiser, vincule a um compromisso dos próximos sete dias. Por exemplo, selecione hoje e vincule “Separar documentos” ao voo de sexta. A tarefa aparece no voo com a etiqueta **Fazer hoje**. Toque no círculo para concluir ou desfazer. Toque no título do compromisso para abrir os detalhes. As tarefas vinculadas a uma série são compartilhadas entre as ocorrências. As avulsas ficam no celular e podem ser renomeadas ou excluídas pelos três pontos.
 - O cartão mostra o progresso do dia selecionado. O relógio local muda a ilustração às 6h, 12h e 18h. Quando todas as tarefas do dia estão concluídas, aparece um troféu.
@@ -48,7 +50,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 | Ideia | Como usar |
 |---|---|
 | 07 | Use Novo evento ou Editar aqui. Revise antes de salvar. Use o editor do celular para recorrências e convidados. |
-| 08 | Na grade de meses, toque num dia livre para criar. Para remarcar, segure um dia com evento e solte sobre a nova data. Confira a mudança. |
+| 08 | Selecione o dia e toque em Novo evento. Para remarcar, segure um dia com evento e solte sobre a nova data. Confira a mudança. |
 | 09 | Duplicar evento abre uma cópia dos dados básicos para edição. |
 | 10 | No formulário, escolha um modelo ou salve um novo para reutilizar neste celular. |
 | 11 | Rotina → Mais opções → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |

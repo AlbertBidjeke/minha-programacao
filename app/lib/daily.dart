@@ -13,13 +13,20 @@ extension _Daily on _HomeState {
     if (d.month != start.month || d.year != start.year) {
       _navigate(DateTime(d.year, d.month));
     }
-    focusDate = d;
+    focusDate = dayOnly(d);
     _onLook();
   }
 
   Widget _modes() => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
     child: SegmentedButton<int>(
+      style: SegmentedButton.styleFrom(
+        backgroundColor: gold.withValues(alpha: .055),
+        foregroundColor: fg,
+        selectedBackgroundColor: gold,
+        selectedForegroundColor: onAccent,
+        side: BorderSide.none,
+      ),
       showSelectedIcon: false,
       segments: [
         const ButtonSegment(value: 0, label: Text('Dia')),
@@ -47,9 +54,14 @@ extension _Daily on _HomeState {
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _jumpDay(plusDays(day, -step)),
             ),
-            TextButton(
-              onPressed: () => _jumpDay(_anchor),
-              child: const Text('Voltar a hoje'),
+            Expanded(
+              child: TextButton(onPressed: _pickDate, child: Text(dateBR(day))),
+            ),
+            Flexible(
+              child: TextButton(
+                onPressed: () => _jumpDay(_anchor),
+                child: const Text('Voltar a hoje', textAlign: TextAlign.center),
+              ),
             ),
             IconButton(
               tooltip: 'Próximo',
@@ -61,6 +73,7 @@ extension _Daily on _HomeState {
         if (week)
           WeekView(
             anchor: monday,
+            indicator: (e) => _badge(e).$1,
             selected: day.weekday - 1,
             events: items,
             onSelect: (i) => _jumpDay(plusDays(monday, i)),
@@ -86,6 +99,7 @@ extension _Daily on _HomeState {
     from: _from,
     until: _until,
     featured: featured,
+    indicator: (e) => _badge(e).$1,
   );
   Widget _routineLink() => Align(
     alignment: Alignment.centerLeft,

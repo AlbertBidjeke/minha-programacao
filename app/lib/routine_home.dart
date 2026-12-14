@@ -10,7 +10,6 @@ extension _RoutineHome on _HomeState {
       helpText: 'Ir para uma data',
     );
     if (!mounted || d == null) return;
-    agendaMode = 0;
     _changeTab(1);
     _jumpDay(d);
   }

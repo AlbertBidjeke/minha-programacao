@@ -92,6 +92,7 @@ class DayTimeline extends StatelessWidget {
   final TimeChange? change;
   final GapTap? create;
   final String? featured;
+  final Color Function(CalEvent)? indicator;
   const DayTimeline({
     super.key,
     required this.day,
@@ -103,6 +104,7 @@ class DayTimeline extends StatelessWidget {
     this.from = 9,
     this.until = 18,
     this.featured,
+    this.indicator,
   });
 
   @override
@@ -115,6 +117,7 @@ class DayTimeline extends StatelessWidget {
         e.start,
         _EventLine(
           key: ValueKey(e.id),
+          accent: indicator?.call(e) ?? e.color,
           event: e,
           open: open,
           change: e.allDay ? null : change,
@@ -227,11 +230,13 @@ class DayTimeline extends StatelessWidget {
 }
 
 class _EventLine extends StatefulWidget {
+  final Color accent;
   final CalEvent event;
   final ValueChanged<CalEvent> open;
   final TimeChange? change;
   final bool conflict, featured;
   const _EventLine({
+    required this.accent,
     super.key,
     required this.event,
     required this.open,
@@ -295,7 +300,7 @@ class _EventLineState extends State<_EventLine> {
       resizing == null ? 0 : steps,
       resizing == true,
     );
-    final emphasis = widget.conflict ? gold : e.color;
+    final emphasis = widget.conflict ? gold : widget.accent;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(

@@ -22,6 +22,7 @@ import 'overview.dart';
 import 'weather.dart';
 part 'changes.dart';
 part 'daily.dart';
+part 'calendar.dart';
 part 'meu_dia.dart';
 part 'routine_home.dart';
 part 'voice.dart';
@@ -255,11 +256,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           await _ch.invokeListMethod<Map>('events', {
             'from': a.millisecondsSinceEpoch, 'to': b.millisecondsSinceEpoch,
           }) ?? (throw StateError('Agenda indisponível'));
-      final rows = [...await read(plusDays(from,-6), to)];
+      // Include weeks that straddle either boundary of the selected period.
+      final rows = [...await read(plusDays(from,-6), plusDays(to,6))];
       if (!current()) return;
       final outside = focus.isBefore(from) || end.isAfter(to);
       if (outside) {
-        rows.addAll(await read(plusDays(focus,-6), end));
+        rows.addAll(await read(plusDays(focus,-6), plusDays(end,6)));
       }
       if (!current()) return;
       if (cals == null) throw StateError('Agenda indisponível');
@@ -339,25 +341,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   void _shift(int n) => _navigate(DateTime(start.year, start.month + n));
   void _goToday() => _navigate(demo ? DateTime(2026, 11) : DateTime(today().year, today().month));
-
-  void _focusDay(DateTime d, List<CalEvent> inRange) {
-    final hits = inRange.where((e) => e.covers(d)).toList();
-    if(hits.isEmpty){if(!demo)_edit(date:d);return;}
-
-    showModalBottomSheet(context: context, showDragHandle: true, builder: (ctx) =>
-      SafeArea(child: ListView(shrinkWrap: true, children: [
-        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Text(_dateLine(d),style:TextStyle(color:fg,fontSize:20,fontWeight:FontWeight.bold))),
-        Padding(padding:const EdgeInsets.all(10),child:Wrap(spacing:10,children:[
-          if(!demo)FilledButton.icon(onPressed:(){Navigator.pop(ctx);_edit(date:d);},icon:const Icon(Icons.add),label:const Text('Novo evento')),
-          TextButton(onPressed:(){Navigator.pop(ctx);agendaMode=0;_jumpDay(d);},child:const Text('Ver dia')),
-        ])),
-        for (final e in hits) ListTile(
-          leading: Icon(e.type.icon, color: e.color),
-          title: Text(e.title), subtitle: Text(e.dateLabel().$2),
-          onTap: () { Navigator.pop(ctx); _cardOptions(e); },
-        ),
-      ])));
-  }
 
   void _open(CalEvent e) {
     if (demo) return;
@@ -797,8 +780,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   _greetingBar(now)
                 else if(tab==2 && !demo) _routineHeader(now)
                 else
-                  Header(start:start, create:demo?null:_newEvent,pickDate:_pickDate, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==2||agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
-                      onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
+                  Header(start:start, heading:tab==1?'Calendário':'Minha rotina',
+                    calendar:tab==1, compact:true,tagline:'',onPrev:()=>_shift(-1),
+                    onNext:()=>_shift(1),onToday:_goToday,onMenu:_menu,onShare:share,onSearch:_search),
                 if (tab == 0 && !demo)
                   HomeMuseBar(open:_openMuse, speak:_speak),
                 if (!demo && (syncFailed || syncing))
@@ -826,35 +810,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ],
                 ],
                 if (tab != 0 && !demo && !covered && syncFailed) const Text('Não foi possível carregar o período. Tente atualizar a agenda.'),
+                if (!covered && tab == 1) _monthNavigation(),
                 if (covered && tab == 1) ...[
                   _modes(),
-
-                  if(agendaMode!=2)_dayOrWeek(evs,now) else ...[
-                  if(view!='Lista')...[
-                  GestureDetector(
-                    onHorizontalDragEnd: !swipe?null:(d) {
-                      final v = d.primaryVelocity ?? 0;
-                      if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
-                    },
-                    child: Column(children: [
-                      MonthPanel(indicator:(e)=>_badge(e).$1, month: m1, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
-                      if (look.months == 2) ...[
-                        const SizedBox(height: 14),
-                        MonthPanel(indicator:(e)=>_badge(e).$1, month: m2, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
-                      ],
-                    ]),
-                  ),
-                  const SizedBox(height: 14),
- ],
-                  if(view!='Mês') TimelinePanel(
-                    events: inRange, photos: photos, newIds: demo ? const {} : newIds,
-                    onTap: _cardOptions,
-                  ),
-                  if (look.showLegend) ...[
-                    const SizedBox(height: 14),
-                    LegendPanel(events: inRange),
-                  ],
-                ],
+                  if(agendaMode!=2)...[
+                    _calendarActions(evs,now),
+                    _dayOrWeek(evs,now),
+                  ] else ..._monthView(evs,inRange,byDay,now),
                 ],
                 if(tab==2)...[
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
@@ -1003,7 +965,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por voz e organizar viagens.\n\n'
+                      'Escolha o dia e toque em Novo evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por voz e organizar viagens.\n\n'
                       '✈️  Viagem: voos, trechos e hospedagens são reconhecidos automaticamente\n'
                       '🛏️  Folga: "Folga", "Férias" ou "Feriado"\n'
                       '🎓  Formatura   💍  Casamento   🎂  Aniversário\n'
