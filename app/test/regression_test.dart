@@ -29,6 +29,7 @@ Future<void> start(
   WidgetTester tester, {
   List<Map> events = const [],
   List<int> ids = const [],
+  List<String>? homeOrder,
   bool update = false,
   double h = 1300,
   double width = 360,
@@ -36,6 +37,7 @@ Future<void> start(
   String abi = 'arm64-v8a',
 }) async {
   SharedPreferences.setMockInitialValues({
+    'homeOrder': ?homeOrder,
     'theme': theme,
     'tipWidget': true,
     'tipWeekly': true,
@@ -51,6 +53,8 @@ Future<void> start(
   messenger.setMockMethodCallHandler(ch, (c) async {
     calls.add(c);
     switch (c.method) {
+      case 'openMuse':
+        return 'opened';
       case 'appInfo':
         return {'version': '1.4.0', 'abi': abi};
       case 'checkUpdate':
@@ -331,6 +335,12 @@ void main() {
         calls.where((c) => c.method == 'saveEvent').length,
         confirm ? 1 : 0,
       );
+      if (!confirm) {
+        expect(
+          t.widget<TextField>(find.byType(TextField).first).controller!.text,
+          'Auditoria',
+        );
+      }
       if (confirm) {
         final data = calls.firstWhere((c) => c.method == 'saveEvent').arguments;
         expect(data['title'], 'Auditoria');

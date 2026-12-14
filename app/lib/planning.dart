@@ -161,6 +161,7 @@ class Draft {
 
 class EventForm extends StatefulWidget {
   final Draft initial;
+  final Future<bool> Function(Draft)? submit;
   final bool editing;
   final List<Map> calendars;
   final List<CalEvent> events;
@@ -170,6 +171,7 @@ class EventForm extends StatefulWidget {
   const EventForm({
     super.key,
     required this.initial,
+    this.submit,
     required this.editing,
     required this.calendars,
     required this.events,
@@ -182,6 +184,32 @@ class EventForm extends StatefulWidget {
 }
 
 class _EventFormState extends State<EventForm> {
+  bool saving = false;
+  Future<void> review() async {
+    if (saving) return;
+    final d = Draft(
+      calendar,
+      title.text.trim(),
+      location.text.trim(),
+      from,
+      to,
+      full,
+    );
+    if (widget.submit == null) {
+      Navigator.pop(context, d);
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      final saved = await widget.submit!(d);
+      if (saved && mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   late final title = TextEditingController(text: widget.initial.title);
   late final location = TextEditingController(text: widget.initial.location);
   late int calendar = widget.initial.calendar;
@@ -410,19 +438,7 @@ class _EventFormState extends State<EventForm> {
               ),
             const SizedBox(height: 14),
             FilledButton(
-              onPressed: valid
-                  ? () => Navigator.pop(
-                      context,
-                      Draft(
-                        calendar,
-                        title.text.trim(),
-                        location.text.trim(),
-                        from,
-                        to,
-                        full,
-                      ),
-                    )
-                  : null,
+              onPressed: valid && !saving ? review : null,
               child: const Text('Revisar e salvar'),
             ),
             TextButton.icon(

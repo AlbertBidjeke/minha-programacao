@@ -98,14 +98,18 @@ void main() {
 
   testWidgets('Início e Agenda sem ajustes ou atalhos duplicados', (t) async {
     await fixture.start(t, h: 1700, width: 330);
-    for (final tab in ['Início', 'Agenda']) {
+    for (final tab in ['Hoje', 'Agenda']) {
       await tap(t, tab);
       expect(find.text('Novo evento'), findsOneWidget);
       expect(find.text('Minha rotina'), findsOneWidget);
+      expect(
+        find.text('Abrir o Muse'),
+        tab == 'Hoje' ? findsOneWidget : findsNothing,
+      );
       for (final label in [
         'Editar início',
         'Criar por texto',
-        'Abrir o Muse',
+
         'Completa',
         'Perfis',
         'Arrastar para remarcar',
@@ -116,6 +120,21 @@ void main() {
     await tap(t, 'Minha rotina');
     expect(find.text('Criar por texto'), findsOneWidget);
     expect(find.text('Perfis'), findsNothing);
+  });
+  testWidgets('Muse abre no primeiro toque mesmo com atalhos ocultos', (
+    t,
+  ) async {
+    await fixture.start(t, width: 320, h: 568, homeOrder: ['week']);
+    expect(find.text('Minha rotina'), findsNothing);
+    final muse = find.text('Abrir o Muse').hitTestable();
+    expect(muse, findsOneWidget);
+    await t.tap(muse);
+    await t.pumpAndSettle();
+    expect(
+      fixture.calls.where((c) => c.method == 'openMuse').single.arguments,
+      isNull,
+    );
+    expect(fixture.calls.where((c) => c.method == 'saveEvent'), isEmpty);
   });
   testWidgets('o compromisso único de hoje aparece apenas uma vez', (t) async {
     final end = DateTime(
@@ -141,7 +160,8 @@ void main() {
     t,
   ) async {
     await fixture.start(t, h: 1200);
-    await tap(t, 'Ajustes');
+    await t.tap(find.byTooltip('Ajustes'));
+    await t.pumpAndSettle();
     expect(find.text('Avisos inteligentes'), findsNothing);
     expect(find.text('Eventos por lista no Início'), findsNothing);
     await tap(t, 'Personalização');
@@ -165,7 +185,8 @@ void main() {
   });
   testWidgets('perfil preserva gestos e muda visual da agenda', (t) async {
     await fixture.start(t, h: 1800);
-    await tap(t, 'Ajustes');
+    await t.tap(find.byTooltip('Ajustes'));
+    await t.pumpAndSettle();
     await tap(t, 'Personalização');
     await tap(t, 'Visualização e gestos');
     await tap(t, 'Lista');

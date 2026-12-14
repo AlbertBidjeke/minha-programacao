@@ -1,14 +1,17 @@
 part of 'main.dart';
 
 extension _Writes on _HomeState {
-  List<Map> get writable => calendars
-      .where(
-        (c) =>
-            c['writable'] == true &&
-            c['visible'] == true &&
-            !hidden.contains(c['id']),
-      )
-      .toList();
+  List<Map> get writable => preferredCalendars(
+    calendars
+        .where(
+          (c) =>
+              c['writable'] == true &&
+              c['visible'] == true &&
+              !hidden.contains(c['id']),
+        )
+        .toList(),
+    local["preferred"],
+  );
   Future<void> _edit({
     CalEvent? event,
     DateTime? date,
@@ -53,10 +56,11 @@ extension _Writes on _HomeState {
                 false,
               )
             : Draft.fromEvent(source));
-    final result = await Navigator.push<Draft>(
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => EventForm(
+          submit: (draft) => _commit(draft, source: copy ? null : source),
           initial: copy
               ? Draft(
                   choices.any((c) => c['id'] == initial.calendar)
@@ -81,9 +85,6 @@ extension _Writes on _HomeState {
         ),
       ),
     );
-    if (result != null && mounted) {
-      await _commit(result, source: copy ? null : source);
-    }
   }
 
   Future<void> _move(CalEvent event, DateTime day) async {
@@ -92,20 +93,20 @@ extension _Writes on _HomeState {
     await _commit(Draft.fromEvent(source).move(day), source: source);
   }
 
-  Future<void> _commit(
+  Future<bool> _commit(
     Draft d, {
     CalEvent? source,
     bool remove = false,
     bool undo = false,
     Map<String, dynamic>? basis,
   }) async {
-    if (_writing) return;
+    if (_writing) return false;
     _writing = true;
     try {
       final cal = writable.where((c) => c['id'] == d.calendar).firstOrNull;
       if (cal == null) {
         _toast('Agenda sem acesso de edição.');
-        return;
+        return false;
       }
       final conflicts = overlapping(events, d.start, d.end, except: source?.id);
       final when = d.allDay
@@ -149,13 +150,13 @@ extension _Writes on _HomeState {
             ],
           ),
         );
-        if (yes != true || !mounted) return;
+        if (yes != true || !mounted) return false;
       }
       if (await _ch.invokeMethod<bool>('writePermission') != true) {
         _toast('Permita editar a agenda nas configurações do Android.');
-        return;
+        return false;
       }
-      if (!mounted) return;
+      if (!mounted) return false;
       final id = await _ch.invokeMethod<int>('saveEvent', {
         ...d.fields,
         'delete': remove,
@@ -168,7 +169,7 @@ extension _Writes on _HomeState {
         },
         ...?basis,
       });
-      if (!mounted || id == null) return;
+      if (!mounted || id == null) return false;
       if (source != null && !undo && local['historyOn'] == true) {
         final past = _list('history');
         past.insert(0, {
@@ -212,10 +213,12 @@ extension _Writes on _HomeState {
         );
       }
       await _check();
+      return true;
     } catch (_) {
       _toast(
         'Não foi possível salvar. Atualize a agenda. Para séries e convites, use o editor do celular.',
       );
+      return false;
     } finally {
       _writing = false;
     }

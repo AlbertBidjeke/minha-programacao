@@ -34,7 +34,7 @@ class AgendaWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private val tripPattern = Regex("viage|voo|vôo|aeroporto|auditoria|visita t[ée]cnica|trip|flight",RegexOption.IGNORE_CASE)
+        private val tripPattern = Regex("viage|hotel|hospedagem|embarque|passagem a[ée]rea|voo|vôo|aeroporto|auditoria|visita t[ée]cnica|trip|flight",RegexOption.IGNORE_CASE)
         fun isTrip(e: Ev) = tripPattern.containsMatchIn(e.title+" "+e.desc)
         private val rows = arrayOf(
             intArrayOf(R.id.row1, R.id.bar1, R.id.title1, R.id.sub1, R.id.when1),

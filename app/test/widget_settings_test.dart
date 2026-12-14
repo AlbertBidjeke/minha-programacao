@@ -88,7 +88,9 @@ void main() {
       'Salvar avisos',
     ]) {
       expect(writes, isEmpty);
-      await t.tap(find.text(name).first);
+      await t.tap(
+        name == "Ajustes" ? find.byTooltip(name) : find.text(name).first,
+      );
       await t.pumpAndSettle();
     }
     expect(writes.single.method, 'alerts');

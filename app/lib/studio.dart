@@ -117,6 +117,7 @@ extension _Studio on _HomeState {
   void _studio() => _page(
     'Minha rotina',
     (c, r) => [
+      _link(Icons.auto_awesome,'Preparar pedido para o Muse','Revisar e copiar horários livres',_prepareMuse),
       _link(
         Icons.edit_note,
         'Criar por texto',
@@ -153,12 +154,6 @@ extension _Studio on _HomeState {
         'Histórico e lixeira',
         'Recuperar os dados de um evento',
         _history,
-      ),
-      _link(
-        Icons.auto_awesome,
-        'Abrir o Muse',
-        'Usar o assistente externo',
-        _openMuse,
       ),
     ],
   );

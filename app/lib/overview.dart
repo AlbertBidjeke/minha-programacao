@@ -158,3 +158,42 @@ class DayOptions extends StatelessWidget {
     );
   }
 }
+
+class HomeMuseBar extends StatelessWidget {
+  final VoidCallback open, create;
+  const HomeMuseBar({super.key, required this.open, required this.create});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 14),
+    child: Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: gold,
+              foregroundColor: onAccent,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            onPressed: open,
+            icon: const Icon(Icons.auto_awesome, size: 18),
+            label: const Text('Abrir o Muse', textAlign: TextAlign.center),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: fg,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            onPressed: create,
+            icon: const Icon(Icons.add, size: 19),
+            label: const Text('Novo evento', textAlign: TextAlign.center),
+          ),
+        ),
+      ],
+    ),
+  );
+}

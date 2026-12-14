@@ -25,6 +25,20 @@ extension _TripDetails on _HomeState {
         _heading(
           'Tarefas · ${tasks.where((t) => t['done'] == true).length}/${tasks.length}',
         ),
+        if (e.type.key == 'travel')
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final suggestion in preparationFor(e))
+                if (!tasks.any((t) => t['name'] == suggestion))
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 16),
+                    label: Text(suggestion),
+                    onPressed: () =>
+                        r(() => tasks.add({'name': suggestion, 'done': false})),
+                  ),
+            ],
+          ),
         for (final t in tasks)
           CheckboxListTile(
             title: Text(t['name']),
@@ -125,38 +139,73 @@ extension _TripDetails on _HomeState {
         0,
         (s, v) => s + (v['amount'] as int),
       );
-  void _trips() {
-    List<List<CalEvent>> currentTrips() =>
-        itineraries(periodData(events, start, look.months).inRange);
-    _page('Minhas viagens', (c, r) {
-      final trips = currentTrips();
-      return [
-        Text(
-          'A partir de ${meses[start.month - 1]} · ${look.months} mês(es). Viagens em dias seguidos formam um roteiro.',
+  String _tripTitle(List<CalEvent> trip) {
+    final end = trip
+        .map((e) => e.lastDay)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    final days = daysBetween(trip.first.startDay, end) + 1;
+    return '${dateBR(trip.first.start)} · $days ${days == 1 ? "dia" : "dias"} fora';
+  }
+
+  void _trips() => _page('Minhas viagens', _tripContent);
+  List<Widget> _tripContent(BuildContext c, Redraw r) {
+    final trips = itineraries(periodData(events, start, look.months).inRange);
+    return [
+      if (!demo)
+        FilledButton.icon(
+          onPressed: () {
+            if (writable.isEmpty) {
+              _toast('Sem agenda editável.');
+              return;
+            }
+            final a = _focused.add(const Duration(hours: 9));
+            _edit(
+              seed: Draft(
+                writable.first['id'],
+                'Viagem',
+                '',
+                a,
+                a.add(const Duration(hours: 1)),
+                false,
+              ),
+            );
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('Nova viagem'),
         ),
-        if (trips.isEmpty)
-          const ListTile(
-            title: Text('Sem viagens neste período.'),
-            subtitle: Text('Use a categoria de viagem em Personalizar cartão.'),
-          ),
-        for (final trip in trips) ...[
-          _heading(
-            '${dateBR(trip.first.start)} · ${daysBetween(trip.first.startDay, trip.map((e) => e.lastDay).reduce((a, b) => a.isAfter(b) ? a : b)) + 1} dia(s) fora',
-          ),
-          Text(
-            'Gastos por série · ${money({for (final e in trip) e.styleKey: _total(e)}.values.fold<int>(0, (a, b) => a + b))}',
-          ),
-          for (final e in trip)
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    title: Text(e.title),
-                    subtitle: Text('${e.dateLabel().$1} · ${e.location}'),
-                    onTap: () => _cardOptions(e),
+      const SizedBox(height: 10),
+      Text(
+        'Viagens em dias seguidos formam um roteiro.',
+        style: TextStyle(color: fgSoft),
+      ),
+      if (trips.isEmpty)
+        const ListTile(
+          title: Text('Sem viagens neste período.'),
+          subtitle: Text('Use a categoria de viagem em Personalizar cartão.'),
+        ),
+      for (final trip in trips) ...[
+        _heading(_tripTitle(trip)),
+        Text(
+          'Gastos por série · ${money({for (final e in trip) e.styleKey: _total(e)}.values.fold<int>(0, (a, b) => a + b))}',
+        ),
+        for (final e in trip)
+          Card(
+            color: panelColor,
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(e.title),
+                  subtitle: Text(
+                    [
+                      e.dateLabel().$1,
+                      if (e.location.isNotEmpty) e.location,
+                    ].join(' · '),
                   ),
-                  Wrap(
-                    children: [
+                  onTap: () => _cardOptions(e),
+                ),
+                Wrap(
+                  children: [
+                    if (!demo)
                       TextButton(
                         onPressed: () async {
                           await _details(e);
@@ -164,29 +213,28 @@ extension _TripDetails on _HomeState {
                         },
                         child: const Text('Organizar'),
                       ),
-                      if (e.location.trim().isNotEmpty) ...[
-                        TextButton(
-                          onPressed: () => _openMap(e),
-                          child: const Text('Mapa'),
-                        ),
-                      ],
+                    if (e.location.trim().isNotEmpty) ...[
                       TextButton(
-                        onPressed: () => Navigator.push(
-                          c,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                WeatherPage(first: e.startDay, last: e.lastDay),
-                          ),
-                        ),
-                        child: const Text('Previsão'),
+                        onPressed: () => _openMap(e),
+                        child: const Text('Mapa'),
                       ),
                     ],
-                  ),
-                ],
-              ),
+                    TextButton(
+                      onPressed: () => Navigator.push(
+                        c,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              WeatherPage(first: e.startDay, last: e.lastDay),
+                        ),
+                      ),
+                      child: const Text('Previsão'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-        ],
-      ];
-    });
+          ),
+      ],
+    ];
   }
 }
