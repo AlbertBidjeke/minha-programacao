@@ -122,7 +122,7 @@ void main() {
       );
       for (final label in [
         'Editar início',
-        'Criar por texto',
+        'Criar por voz',
 
         'Completa',
         'Perfis',
@@ -132,7 +132,7 @@ void main() {
       }
     }
     await tap(t, 'Rotina');
-    expect(find.text('Criar por texto'), findsOneWidget);
+    expect(find.text('Criar por voz'), findsOneWidget);
     expect(find.text('Perfis'), findsNothing);
   });
   testWidgets('Muse abre no primeiro toque mesmo com atalhos ocultos', (
@@ -186,14 +186,13 @@ void main() {
     await tap(t, 'Textos');
     expect(find.text('Frase do topo'), findsOneWidget);
   });
-  testWidgets('criação por texto exige revisão sem escrita automática', (
+  testWidgets('criação por voz exige revisão sem escrita automática', (
     t,
   ) async {
-    await fixture.start(t);
+    await fixture.start(t, speech: 'Dentista amanhã às 11h');
     await tap(t, 'Rotina');
-    await tap(t, 'Criar por texto');
-    await t.enterText(find.byType(TextField), 'Dentista amanhã às 11h');
-    await tap(t, 'Continuar');
+    await tap(t, 'Criar por voz');
+    await tap(t, 'Revisar na agenda');
     expect(find.text('Dentista'), findsOneWidget);
     expect(fixture.calls.where((c) => c.method == 'saveEvent'), isEmpty);
   });

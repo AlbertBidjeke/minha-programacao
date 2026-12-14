@@ -18,6 +18,7 @@ import android.os.Build
 import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,6 +34,8 @@ import kotlin.math.min
  * sem login e sem servidor, só a permissão "Agenda" do próprio Android.
  */
 class MainActivity : FlutterActivity() {
+    private val speechReq = 4061
+    private var speechReply: MethodChannel.Result? = null
     private var writeResult: MethodChannel.Result? = null
     private val calReq = 4021
     private val notifReq = 4022
@@ -171,6 +174,26 @@ class MainActivity : FlutterActivity() {
                     }
 
                     // --- atalhos ---
+                    "listen" -> {
+                        if(speechReply!=null) {
+                            result.error("busy","Reconhecimento em andamento",null)
+                        } else {
+                            val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
+                                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+                                .putExtra(RecognizerIntent.EXTRA_PROMPT,"Diga o pedido para o Muse ou o compromisso")
+                            speechReply=result
+                            try {
+                                startActivityForResult(ask,speechReq)
+                            } catch (_: Exception) {
+                                speechReply=null
+                                result.error("unavailable","Reconhecimento de voz indisponível",null)
+                            }
+                        }
+                    }
+                    "museTarget" -> result.success(Links.museTarget(this))
+                    "sendMuse" -> result.success(Links.sendMuse(this,call.argument<String>("target").orEmpty(),call.argument<String>("text").orEmpty()))
                     "openMuse" -> result.success(Links.openMuse(this))
                     "newEvent" -> { Links.newEvent(this); result.success(true) }
                     "openMap" -> { Links.openMap(this, call.argument<String>("place")!!); result.success(true) }
@@ -323,6 +346,16 @@ class MainActivity : FlutterActivity() {
     @Deprecated("startActivityForResult")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == speechReq) {
+            val reply = speechReply
+            speechReply = null
+            when (resultCode) {
+                Activity.RESULT_CANCELED -> reply?.success(null)
+                Activity.RESULT_OK -> reply?.success(data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty())
+                else -> reply?.error("speech","Não consegui ouvir o pedido",null)
+            }
+            return
+        }
         if (requestCode == 4051) {
             val reply = fileResult
             fileResult = null

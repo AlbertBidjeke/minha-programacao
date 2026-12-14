@@ -38,6 +38,31 @@ object Links {
         return "store"
     }
 
+    // A simple launcher-name prefix is not sufficient to receive a personal request.
+    fun museTarget(act: Activity): String? {
+        val pm = act.packageManager
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(launch,0).filter { candidate ->
+            candidate.loadLabel(pm).toString().trim().lowercase() in setOf("muse","muse from meta","meta muse")
+        }.map { it.activityInfo.packageName }.distinct().singleOrNull()?.takeIf { pkg ->
+            pm.queryIntentActivities(textIntent(pkg),0).any { it.activityInfo.exported && it.activityInfo.packageName==pkg }
+        }
+    }
+
+    private fun textIntent(pkg: String) = Intent(Intent.ACTION_SEND).apply {
+        type="text/plain"
+        setPackage(pkg)
+    }
+
+    fun sendMuse(act: Activity, target: String, text: String): Boolean {
+        if(text.isBlank() || target.isBlank() || museTarget(act)!=target) return false
+        return try {
+            val send=textIntent(target).putExtra(Intent.EXTRA_TEXT,text)
+            act.startActivity(Intent.createChooser(send,"Enviar ao Muse"))
+            true
+        } catch (_: Exception) { false }
+    }
+
     /** Tela de novo evento do Google Agenda (ou do app de agenda do celular). */
     fun newEvent(act: Activity) {
         act.startActivity(Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI))

@@ -11,52 +11,13 @@ const _weekdays = [
 ];
 String _dateLine(DateTime day) =>
     '${_weekdays[day.weekday - 1]}, ${day.day} de ${meses[day.month - 1].toLowerCase()}';
-String _greeting(int hour) => hour < 12
+String _greeting(int hour) => hour < 6
+    ? 'Boa noite!'
+    : hour < 12
     ? 'Bom dia!'
     : hour < 18
     ? 'Boa tarde!'
     : 'Boa noite!';
-
-class _Sunrise extends CustomPainter {
-  const _Sunrise();
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 64, size.height / 54);
-    final brush = Paint()..color = const Color(0xffffbd51);
-    canvas.drawCircle(const Offset(32, 34), 16, brush);
-    brush
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3;
-    canvas.save();
-    canvas.translate(32, 34);
-    for (var i = 0; i < 7; i++) {
-      canvas.drawLine(const Offset(-23, 0), const Offset(-29, 0), brush);
-      canvas.rotate(3.14159265 / 6);
-    }
-    canvas.restore();
-    brush.color = const Color(0xffabc966);
-    canvas.drawPath(
-      Path()
-        ..moveTo(1, 38)
-        ..quadraticBezierTo(15, 30, 36, 48)
-        ..lineTo(1, 48)
-        ..close(),
-      brush,
-    );
-    brush.color = const Color(0xff86b66a);
-    canvas.drawPath(
-      Path()
-        ..moveTo(20, 48)
-        ..quadraticBezierTo(43, 26, 62, 36)
-        ..lineTo(62, 48)
-        ..close(),
-      brush,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Sunrise old) => false;
-}
 
 (Color, IconData) _badge(CalEvent e) {
   final name = e.title.toLowerCase();
@@ -86,10 +47,14 @@ class _Sunrise extends CustomPainter {
 class DailyEntry extends StatelessWidget {
   final CalEvent event;
   final bool current, conflict;
+  final String? remaining;
+  final VoidCallback? directions;
   final VoidCallback open;
   const DailyEntry({
     super.key,
     required this.event,
+    this.remaining,
+    this.directions,
     required this.current,
     required this.conflict,
     required this.open,
@@ -190,6 +155,15 @@ class DailyEntry extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(color: fgSoft, fontSize: 13),
                               ),
+                            if (remaining != null)
+                              Text(
+                                remaining!,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: gold,
+                                  fontSize: 13,
+                                ),
+                              ),
                             if (conflict)
                               Text(
                                 'Horários sobrepostos',
@@ -199,6 +173,12 @@ class DailyEntry extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (directions != null)
+                        IconButton(
+                          tooltip: 'Ver rota',
+                          onPressed: directions,
+                          icon: Icon(Icons.directions_outlined, color: gold),
+                        ),
                       if (current && !small) ...[
                         const SizedBox(width: 4),
                         chip,
@@ -224,9 +204,7 @@ extension _MeuDia on _HomeState {
           padding: EdgeInsets.zero,
           tooltip: demo || syncing || syncFailed ? null : 'Atualizar agenda',
           onPressed: demo || syncing || syncFailed ? null : _check,
-          icon: now.hour >= 18
-              ? Icon(Icons.nights_stay_rounded, color: gold, size: 46)
-              : const CustomPaint(size: Size(54, 46), painter: _Sunrise()),
+          icon: DaySky(now: now),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -335,6 +313,9 @@ extension _MeuDia on _HomeState {
     final day = plusDays(anchor, selectedDay);
     final list = items.where((e) => e.covers(day)).toList()
       ..sort((a, b) => a.start.compareTo(b.start));
+    final upcoming = selectedDay == 0
+        ? list.where((e) => !e.allDay && e.start.isAfter(now)).firstOrNull
+        : null;
     final conflicts = conflictingEvents(list);
     final entries = <Widget>[];
     DateTime? last;
@@ -366,6 +347,10 @@ extension _MeuDia on _HomeState {
       entries.add(
         DailyEntry(
           event: e,
+          remaining: upcoming == e ? countdown(e, now) : null,
+          directions: upcoming == e && e.location.trim().isNotEmpty && !demo
+              ? () => _openMap(e)
+              : null,
           current: !e.allDay && !e.start.isAfter(now) && e.end.isAfter(now),
           conflict: conflicts.contains(e),
           open: () => _cardOptions(e),
@@ -389,6 +374,12 @@ extension _MeuDia on _HomeState {
                 ),
               ),
             ),
+            if (!demo)
+              IconButton.filledTonal(
+                tooltip: 'Criar por voz',
+                onPressed: _speak,
+                icon: const Icon(Icons.mic_none_rounded),
+              ),
             if (!demo)
               IconButton.filled(
                 tooltip: 'Novo evento',

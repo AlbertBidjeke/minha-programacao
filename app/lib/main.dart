@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'day_timeline.dart';
+import 'day_sky.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'week.dart';
 import 'planning.dart';
@@ -23,6 +24,7 @@ part 'changes.dart';
 part 'daily.dart';
 part 'meu_dia.dart';
 part 'routine_home.dart';
+part 'voice.dart';
 part 'widget_bridge.dart';
 part 'studio.dart';
 part 'batch_editor.dart';
@@ -87,7 +89,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   SharedPreferences? prefs;
   String perm = 'loading'; // loading | granted | ask | blocked
-  bool _writing = false;
+  bool _writing = false, _listening=false;
   List<String> homeOrder=initialOrder;
   int groupSize=4;
  String view='Completa';

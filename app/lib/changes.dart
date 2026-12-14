@@ -60,6 +60,21 @@ extension _Writes on _HomeState {
       context,
       MaterialPageRoute(
         builder: (_) => EventForm(
+          alternatives: syncFailed
+              ? null
+              : (a, b) => suggestedTimes(
+                  events,
+                  a,
+                  b,
+                  DateTime.now(),
+                  from: _from,
+                  until: _until,
+                  buffer: local['buffer'] ?? 15,
+                  business: local['business'] == true,
+                  loadedFrom: rangeStart,
+                  loadedUntil: rangeEnd,
+                  except: copy ? null : event?.id,
+                ),
           submit: (draft) => _commit(draft, source: copy ? null : source),
           initial: copy
               ? Draft(
