@@ -32,6 +32,8 @@ Future<void> start(
   List<int> ids = const [],
   bool update = false,
   double h = 1300,
+  double width = 360,
+  String theme = "sunset",
   String abi = 'arm64-v8a',
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -40,12 +42,13 @@ Future<void> start(
     if (!d.exceptionAsString().contains('google_fonts')) orig?.call(d);
   };
   SharedPreferences.setMockInitialValues({
+    'theme': theme,
     'tipWidget': true,
     'tipWeekly': true,
     'tipNew': true,
     'months': 2,
   });
-  tester.view.physicalSize = Size(360, h);
+  tester.view.physicalSize = Size(width, h);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   calls.clear();
@@ -133,6 +136,8 @@ void main() {
   });
   testWidgets('ao avançar 13 meses consulta o período novo', (t) async {
     await start(t, h: 2200);
+    await t.tap(find.text('Agenda'));
+    await t.pumpAndSettle();
     for (int i = 0; i < 13; i++) {
       await t.tap(find.bySemanticsLabel('Próximo mês'));
       await t.pumpAndSettle();
@@ -179,4 +184,43 @@ void main() {
       expect(calls.where((c) => c.method == 'openInstallPermission').length, 1);
     },
   );
+
+  for (final theme in ['claro', 'sunset']) {
+    testWidgets('semana e detalhes em tela compacta ($theme)', (t) async {
+      final tomorrow = DateTime(now.year, now.month, now.day + 1, 12);
+      await start(
+        t,
+        h: 640,
+        width: 320,
+        theme: theme,
+        events: [ev(tomorrow, title: 'Dentista')],
+      );
+      await t.tap(find.text(pad(tomorrow.day)));
+      await t.pumpAndSettle();
+      expect(find.text('12:00'), findsOneWidget);
+      expect(find.text('12:00').hitTestable(), findsOneWidget);
+      await t.pumpAndSettle();
+      await t.tap(find.text('12:00'));
+      await t.pumpAndSettle();
+      expect(find.text('Abrir no Google Agenda'), findsOneWidget);
+    });
+  }
+  testWidgets('dois eventos no mesmo dia ocupam somente um dia no resumo', (
+    t,
+  ) async {
+    await start(
+      t,
+      h: 1800,
+      events: [
+        ev(DateTime(now.year, now.month, 5, 12)),
+        ev(DateTime(now.year, now.month, 5, 15), id: 2),
+      ],
+    );
+    await t.tap(find.text('Resumo'));
+    await t.pumpAndSettle();
+    expect(find.text('Dias livres'), findsOneWidget);
+    final days = DateTime(now.year, now.month + 1, 0).day;
+    expect(find.text('${days - 1} dias'), findsWidgets);
+    expect(t.widget<SummaryPanel>(find.byType(SummaryPanel)).busyDays, 1);
+  });
 }

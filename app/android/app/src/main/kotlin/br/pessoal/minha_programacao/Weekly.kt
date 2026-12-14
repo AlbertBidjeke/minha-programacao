@@ -111,7 +111,7 @@ class WeeklyReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 if (Weekly.enabled(ctx)) Weekly.schedule(ctx)
-                if (NewEvents.notifyEnabled(ctx)) NewEvents.watch(ctx)
+                NewEvents.updateWatch(ctx)
                 AgendaWidget.updateAll(ctx)
             }
         }

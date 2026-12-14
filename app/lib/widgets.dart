@@ -192,10 +192,11 @@ class _RoundBtn extends StatelessWidget {
 class HeroCard extends StatelessWidget {
   final CalEvent e;
   final VoidCallback onTap;
-  const HeroCard({super.key, required this.e, required this.onTap});
+  final DateTime? reference;
+  const HeroCard({super.key, this.reference, required this.e, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final t = today();
+    final t = reference ?? today();
     final diff = daysBetween(t, e.startDay);
     final when = diff <= 0
         ? (sameDay(e.startDay, e.lastDay) ? 'Hoje' : 'Acontecendo agora')
@@ -220,7 +221,7 @@ class HeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Próximo · $when', style: hand(27)),
+                  Text('PRÓXIMO · ${when.toUpperCase()}', style: TextStyle(color: gold, fontSize: 12, letterSpacing: 1, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
                     e.title,

@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'week.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -81,6 +81,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final updater = Updater(_ch);
   UpdateInfo? upd;
   String updState = 'idle'; // idle | downloading | permission
+  int tab = 0, selectedDay = 0;
+  void _changeTab(int i) {
+    if (i == 3) { _menu(); return; }
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() { tab = i; selectedDay = 0; });
+    if (i == 0) _goToday();
+  }
+
   String? updPath;
   bool returningFromSettings = false;
 
@@ -159,7 +167,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (!current()) return;
       final from = DateTime(t.year, t.month - 6);
       final to = DateTime(t.year, t.month + 13);
-      final focus = start;
+      final focus = demo ? DateTime(t.year,t.month) : start;
       final end = DateTime(focus.year, focus.month + 2);
       Future<List<Map>> read(DateTime a, DateTime b) async =>
           await _ch.invokeListMethod<Map>('events', {
@@ -167,17 +175,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           }) ?? (throw StateError('Agenda indisponível'));
       final rows = [...await read(from, to)];
       if (!current()) return;
-      if (!demo && (focus.isBefore(from) || end.isAfter(to))) {
+      final outside = focus.isBefore(from) || end.isAfter(to);
+      if (outside) {
         rows.addAll(await read(focus, end));
       }
       if (!current()) return;
       if (cals == null) throw StateError('Agenda indisponível');
       final loaded = colorize({for (final e in rows.map(CalEvent.fromMap)) e.id: e}.values.toList());
       setState(() {
-        rangeStart = focus.isBefore(from) || end.isAfter(to) ? focus : from;
-        rangeEnd = rangeStart == focus && (focus.isBefore(from) || end.isAfter(to)) ? end : to;
+        rangeStart = outside && tab != 0 ? focus : from;
+        rangeEnd = outside && tab != 0 ? end : to;
         calendars = cals;
         all = loaded;
+        if (tab == 0 && !demo) start = DateTime(t.year, t.month);
         lastSync = DateTime.now();
         syncFailed = false;
       });
@@ -238,7 +248,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   void _shift(int n) => _navigate(DateTime(start.year, start.month + n));
-  void _goToday() => _navigate(DateTime(today().year, today().month));
+  void _goToday() => _navigate(demo ? DateTime(2026, 11) : DateTime(today().year, today().month));
 
   void _focusDay(DateTime d, List<CalEvent> inRange) {
     final hits = inRange.where((e) => e.covers(d)).toList();
@@ -614,16 +624,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (perm == 'loading') return const Scaffold(body: Background(child: SizedBox.expand()));
     if (perm != 'granted' && !demo) {
       return PermissionScreen(blocked: perm == 'blocked', onAllow: _ask,
-          onSettings: () => _ch.invokeMethod('openSettings'), onDemo: () => setState(() { demo = true; start = DateTime(2026, 11); }));
+          onSettings: () => _ch.invokeMethod('openSettings'), onDemo: () => setState(() { demo = true; tab = selectedDay = 0; start = DateTime(2026, 11); }));
     }
 
     final evs = events;
     final m1 = start, m2 = DateTime(start.year, start.month + 1);
     final (:inRange, :byDay) = periodData(evs, start, look.months);
-    final next = nextEvent(evs, DateTime.now());
+    final anchor = demo ? DateTime(2026, 11, 16) : today();
+    final next = nextEvent(evs, demo ? anchor : DateTime.now());
+    void share() => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.');
     final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
     return Scaffold(
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab, onDestinationSelected: _changeTab,
+        backgroundColor: th.panelSolid, indicatorColor: gold.withValues(alpha: .23),
+        height: 72,
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Início'),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Agenda'),
+          NavigationDestination(icon: Icon(Icons.insights), label: 'Resumo'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Ajustes'),
+        ],
+      ),
       body: Background(
         child: SafeArea(
           bottom: false,
@@ -635,21 +658,39 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.fromLTRB(14, 10, 14, 30 + MediaQuery.paddingOf(context).bottom),
               children: [
-                Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1), onToday: _goToday, onMenu: _menu,
-                    onShare: () => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.')),
-                const SizedBox(height: 14),
+                if (tab == 0)
+                  Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${dsem[anchor.weekday - 1].toUpperCase()}  ·  ${anchor.day} DE ${meses[anchor.month - 1].toUpperCase()}',
+                          style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                      const SizedBox(height: 5),
+                      Text(look.title, style: serif(29)),
+                    ])),
+                    IconButton(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
+                    IconButton(tooltip: 'Menu', onPressed: _menu, icon: Icon(Icons.more_horiz, color: fg)),
+                  ])
+                else
+                  Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1),
+                      onToday: _goToday, onMenu: _menu, onShare: share),
                 if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
-                if (upd != null) _updateCard(),
-                _shortcuts(),
                 if (demo) _demoBar(),
-                if (!demo && newIds.isNotEmpty) _newCard(evs),
-                if (noGoogle) _noGoogleTip(),
-                if (!demo && lastSync != null) ?_currentTip(),
-                if (next != null && look.showHero) ...[
-                  HeroCard(e: next, onTap: () => _cardOptions(next)),
-                  const SizedBox(height: 14),
+                if (upd != null) _updateCard(),
+                if (tab == 0) ...[
+                  if (next != null && look.showHero) ...[
+                    HeroCard(e: next, onTap: () => _cardOptions(next), reference: anchor),
+                    const SizedBox(height: 18),
+                  ],
+                  if (covered) ...[
+                    WeekView(anchor: anchor, selected: selectedDay, events: evs,
+                        onSelect: (i) => setState(() => selectedDay = i), onOpen: _cardOptions),
+                    const SizedBox(height: 16),
+                  ],
+                  _shortcuts(),
+                  if (!demo && newIds.isNotEmpty) _newCard(evs),
+                  if (noGoogle) _noGoogleTip(),
+                  if (!demo && lastSync != null) ?_currentTip(),
                 ],
-                if (covered) ...[
+                if (covered && tab == 1) ...[
                   GestureDetector(
                     onHorizontalDragEnd: (d) {
                       final v = d.primaryVelocity ?? 0;
@@ -672,10 +713,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     const SizedBox(height: 14),
                     LegendPanel(events: inRange),
                   ],
+                ],
+                if (covered && tab == 2) ...[
                   if (look.showSummary) ...[
                     const SizedBox(height: 14),
                     SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
-                  ],
+                  ] else TextButton(onPressed: _openCustomize, child: const Text('Ativar resumo em Personalizar')),
+                  const SizedBox(height: 16),
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Dias livres', style: serif(24)),
+                    const SizedBox(height: 12),
+                    for (final m in [m1, if (look.months == 2) m2])
+                      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
+                        title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
+                  ])),
                 ],
               ],
             ),
@@ -694,7 +745,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Expanded(child: Text('Este é só um exemplo.', style: TextStyle(fontSize: 15.5, color: fg))),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
-              onPressed: () { final t = today(); setState(() { demo = false; start = DateTime(t.year, t.month); }); },
+              onPressed: () { final t = today(); setState(() { demo = false; tab = selectedDay = 0; start = DateTime(t.year, t.month); }); _check(); },
               child: const Text('Ver minha agenda'),
             ),
           ]),
@@ -852,7 +903,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               const SizedBox(height: 10),
               if (!demo)
                 OutlinedButton(
-                  onPressed: () { Navigator.pop(ctx); setState(() { demo = true; start = DateTime(2026, 11); }); },
+                  onPressed: () { Navigator.pop(ctx); setState(() { demo = true; tab = selectedDay = 0; start = DateTime(2026, 11); }); },
                   child: const Text('Ver o exemplo'),
                 ),
               const SizedBox(height: 8),

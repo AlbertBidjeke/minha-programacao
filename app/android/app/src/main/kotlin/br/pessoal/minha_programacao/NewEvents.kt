@@ -29,7 +29,7 @@ object NewEvents {
 
     fun setNotify(ctx: Context, on: Boolean) {
         p(ctx).edit().putBoolean("notifyNew", on).apply()
-        if (on) watch(ctx) else ctx.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+        updateWatch(ctx)
     }
 
     /** Ids dos compromissos destacados como NOVO no app. */
@@ -75,7 +75,11 @@ object NewEvents {
     }
 
     /** Pede ao Android para chamar o app quando a agenda mudar. */
-    fun watch(ctx: Context) {
+    fun updateWatch(ctx: Context) {
+        if (!notifyEnabled(ctx) && AgendaWidget.count(ctx) == 0) {
+            ctx.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+            return
+        }
         val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, CalendarWatchJob::class.java))
             .addTriggerContentUri(JobInfo.TriggerContentUri(CalendarContract.Events.CONTENT_URI, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
             .setTriggerContentUpdateDelay(60_000) // espera a sincronização terminar
@@ -117,11 +121,11 @@ class CalendarWatchJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             try {
-                NewEvents.scanAndNotify(this)
+                if (NewEvents.notifyEnabled(this)) NewEvents.scanAndNotify(this)
                 AgendaWidget.updateAll(this)
             } catch (_: Exception) {
             } finally {
-                if (NewEvents.notifyEnabled(this)) NewEvents.watch(this) // o vigia vale uma vez: renova
+                NewEvents.updateWatch(this) // o vigia vale uma vez: renova
                 jobFinished(params, false)
             }
         }.start()

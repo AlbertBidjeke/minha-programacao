@@ -14,6 +14,9 @@ import java.time.LocalDate
 
 /** Widget da tela inicial: mostra os próximos compromissos. Toque abre o app. */
 class AgendaWidget : AppWidgetProvider() {
+    override fun onEnabled(ctx: Context) = NewEvents.updateWatch(ctx)
+    override fun onDisabled(ctx: Context) = NewEvents.updateWatch(ctx)
+
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
         Thread {
