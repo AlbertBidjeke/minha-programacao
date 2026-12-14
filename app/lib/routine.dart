@@ -189,3 +189,162 @@ List<String> preparationFor(CalEvent e) {
     'Conferir horário de saída',
   ];
 }
+
+/// Normaliza somente o trecho de horário. A frase original segue intacta para o Muse.
+Draft? spokenAppointment(String words, int calendar, DateTime now) {
+  var phrase = words
+      .trim()
+      .replaceFirst(
+        RegExp(
+          r'^(?:(?:oi|olá)[, ]+)?(?:muse[, ]+)?(?:marque|agende|marcar|agendar|adicionar|adicione|criar|crie|coloque)\s+(?:(?:uma?|o|a)\s+)?',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceAll(RegExp(r'[,.!?]+$'), '')
+      .replaceAll(RegExp(r',\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  phrase = phrase.replaceFirst(
+    RegExp(
+      r'\s+(?:na|no)\s+(?=(?:segunda|terça|quarta|quinta|sexta|sábado|domingo)\b)',
+      caseSensitive: false,
+    ),
+    ' ',
+  );
+  phrase = phrase
+      .replaceFirst(RegExp(r'\bmeio[- ]dia\b', caseSensitive: false), '12h')
+      .replaceFirst(RegExp(r'\bmeia[- ]noite\b', caseSensitive: false), '0h')
+      .replaceAllMapped(
+        RegExp(
+          r'\bpor (uma hora e meia|uma hora|duas horas|meia hora)\b',
+          caseSensitive: false,
+        ),
+        (m) => switch (m[1]!.toLowerCase()) {
+          'uma hora e meia' => 'por 90 min',
+          'uma hora' => 'por 60 min',
+          'duas horas' => 'por 120 min',
+          _ => 'por 30 min',
+        },
+      )
+      .replaceAllMapped(
+        RegExp(r'\bpor (\d+) (minutos?|horas?)\b', caseSensitive: false),
+        (m) =>
+            'por ${m[1]} ${m[2]!.toLowerCase().startsWith("h") ? "h" : "min"}',
+      );
+  const numbers = [
+    'zero',
+    'uma',
+    'duas',
+    'três',
+    'quatro',
+    'cinco',
+    'seis',
+    'sete',
+    'oito',
+    'nove',
+    'dez',
+    'onze',
+    'doze',
+    'treze',
+    'quatorze',
+    'quinze',
+    'dezesseis',
+    'dezessete',
+    'dezoito',
+    'dezenove',
+    'vinte',
+    'vinte e uma',
+    'vinte e duas',
+    'vinte e três',
+  ];
+  final time = RegExp(
+    r'(^|\s)(\d{1,2}|vinte e (?:uma|duas|três)|[a-zêéçã]+)(?:(?::|h)(\d{2})|h| horas?)?(?: e (meia|quinze|trinta|quarenta e cinco|\d{1,2})(?: minutos?)?)?(?: (?:da|de) (manhã|manha|tarde|noite))?(?=\s+(?:por|em|na|no)\s|$)',
+    caseSensitive: false,
+  );
+  final tail = RegExp(
+    r'\s+(?:hoje|amanh[ãa]|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo|\d{1,2}/\d{1,2})(?:-feira)?(?:/\d{4})?\s+(?:[àa]s?\s+)?',
+    caseSensitive: false,
+  ).firstMatch(phrase);
+  if (tail == null) return parseAppointment(phrase, calendar, now);
+  final prefix = phrase
+      .substring(0, tail.end)
+      .replaceFirst(RegExp(r' [àa]s? $', caseSensitive: false), ' ');
+  phrase =
+      prefix +
+      phrase.substring(tail.end).replaceFirstMapped(time, (m) {
+        final word = m[2]!.toLowerCase();
+        var hour = int.tryParse(word) ?? numbers.indexOf(word);
+        if (hour < 0 || hour > 23) return m[0]!;
+        final period = m[5]?.toLowerCase();
+        if (period != null && hour <= 12) {
+          if (period == 'tarde' || period == 'noite') {
+            if (hour < 12) hour += 12;
+          } else if (hour == 12) {
+            hour = 0;
+          }
+        }
+        final minute =
+            m[3] ??
+            switch (m[4]?.toLowerCase()) {
+              'meia' || 'trinta' => '30',
+              'quinze' => '15',
+              'quarenta e cinco' => '45',
+              final raw => (raw ?? '00').padLeft(2, '0'),
+            };
+        return '${m[1]}$hour:$minute';
+      });
+  phrase = phrase.replaceFirstMapped(
+    RegExp(r'(:\d{2}(?: por \d+ (?:min|h))?) (?:na|no) ', caseSensitive: false),
+    (m) => '${m[1]} em ',
+  );
+  return parseAppointment(phrase, calendar, now);
+}
+
+List<DateTime> suggestedTimes(
+  List<CalEvent> events,
+  DateTime begin,
+  DateTime end,
+  DateTime now, {
+  required int from,
+  required int until,
+  required int buffer,
+  required bool business,
+  required DateTime? loadedFrom,
+  required DateTime? loadedUntil,
+  String? except,
+}) {
+  final duration = end.difference(begin);
+  if (loadedFrom == null ||
+      loadedUntil == null ||
+      duration.inSeconds <= 0 ||
+      duration.inMinutes > 1440) {
+    return [];
+  }
+  final filtered = events.where((e) => e.id != except).toList();
+  final result = <DateTime>[];
+  final first = begin.isAfter(now) ? begin : now;
+  for (var i = 0; i < 7; i++) {
+    final day = plusDays(dayOnly(first), i);
+    if (day.isBefore(loadedFrom) ||
+        !day.isBefore(loadedUntil) ||
+        (business && day.weekday > 5)) {
+      continue;
+    }
+    final lower = result.isEmpty
+        ? first
+        : result.last.add(const Duration(minutes: 30));
+    final slot = freeSlot(
+      filtered,
+      day,
+      lower,
+      from,
+      until,
+      (duration.inMilliseconds / 60000).ceil(),
+      buffer,
+    );
+    if (slot == null) continue;
+    result.add(slot);
+    if (result.length == 3) break;
+  }
+  return result;
+}

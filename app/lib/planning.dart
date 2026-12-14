@@ -161,6 +161,7 @@ class Draft {
 
 class EventForm extends StatefulWidget {
   final Draft initial;
+  final List<DateTime> Function(DateTime, DateTime)? alternatives;
   final Future<bool> Function(Draft)? submit;
   final bool editing;
   final List<Map> calendars;
@@ -171,6 +172,7 @@ class EventForm extends StatefulWidget {
   const EventForm({
     super.key,
     required this.initial,
+    this.alternatives,
     this.submit,
     required this.editing,
     required this.calendars,
@@ -284,6 +286,9 @@ class _EventFormState extends State<EventForm> {
     final clashes = to.isAfter(from)
         ? overlapping(widget.events, from, to, except: widget.except)
         : <CalEvent>[];
+    final options = !full && clashes.isNotEmpty
+        ? widget.alternatives?.call(from, to) ?? <DateTime>[]
+        : <DateTime>[];
     final valid = title.text.trim().isNotEmpty && to.isAfter(from);
     return Scaffold(
       appBar: AppBar(
@@ -419,6 +424,25 @@ class _EventFormState extends State<EventForm> {
                       ),
                     if (clashes.length > 4)
                       Text('Mais ${clashes.length - 4} compromissos'),
+                    if (options.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('Sugestões nas agendas visíveis'),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final slot in options)
+                            ActionChip(
+                              label: Text(
+                                '${pad(slot.day)}/${pad(slot.month)} · ${hm(slot)}',
+                              ),
+                              onPressed: () => setState(() {
+                                to = slot.add(to.difference(from));
+                                from = slot;
+                              }),
+                            ),
+                        ],
+                      ),
+                    ],
                     if (!full)
                       TextButton(
                         onPressed: () => setState(() {

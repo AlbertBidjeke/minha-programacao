@@ -31,6 +31,9 @@ Future<void> start(
   List<int> ids = const [],
   List<String>? homeOrder,
   String? action,
+  String? speech,
+  String? target,
+  bool sent = true,
   String? studio,
   Map<String, bool>? changes,
   bool update = false,
@@ -57,6 +60,12 @@ Future<void> start(
   messenger.setMockMethodCallHandler(ch, (c) async {
     calls.add(c);
     switch (c.method) {
+      case 'listen':
+        return speech;
+      case 'museTarget':
+        return target;
+      case 'sendMuse':
+        return sent;
       case 'widgetAction':
         return action;
       case 'taskChanges':

@@ -196,10 +196,10 @@ extension _RoutineHome on _HomeState {
             _trips,
           ),
           _shortcut(
-            Icons.edit_note,
-            'Criar por texto',
+            Icons.mic_none_rounded,
+            'Criar por voz',
             const Color(0xffffad66),
-            _quick,
+            _speak,
           ),
         ],
       ])

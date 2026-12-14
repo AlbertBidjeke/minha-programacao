@@ -206,43 +206,8 @@ extension _Daily on _HomeState {
         .where((g) => g.$2.isAfter(now))
         .map((g) => '${hm(g.$1.isBefore(now) ? now : g.$1)}–${hm(g.$2)}')
         .join(', ');
-    var request =
+    final request =
         'Ajude a planejar o dia ${dateBR(d)}. ${slots.isEmpty ? "Não há intervalos livres na jornada." : "Horários livres: $slots."}';
-    final copy = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: const Text('Pedido para o Muse'),
-        content: Column(
-          children: [
-            TextFormField(
-              initialValue: request,
-              maxLines: null,
-              onChanged: (s) => request = s,
-            ),
-            const Text(
-              'Cole o pedido no Muse. Nenhum compromisso será enviado automaticamente.',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Copiar e abrir o Muse'),
-          ),
-        ],
-      ),
-    );
-    if (copy != true || request.trim().isEmpty || !mounted) return;
-    try {
-      await Clipboard.setData(ClipboardData(text: request));
-      if (mounted) await _openMuse();
-    } catch (_) {
-      _toast('Não foi possível copiar o pedido.');
-    }
+    await _requestReview(request, voice: false);
   }
 }

@@ -252,21 +252,4 @@ extension _Studio on _HomeState {
       ),
     ],
   );
-  Future<void> _quick() async {
-    if (writable.isEmpty) {
-      _toast('Habilite uma agenda editável em Ajustes.');
-      return;
-    }
-    final text = await _askText(
-      'Criar por texto',
-      'Consulta amanhã às 14h por 45 min em Recife',
-    );
-    if (text == null || !mounted || writable.isEmpty) return;
-    final d = parseAppointment(text, writable.first['id'], DateTime.now());
-    if (d == null) {
-      _toast('Use, por exemplo, “Almoço 20/12 às 12:30”.');
-      return;
-    }
-    await _edit(seed: d);
-  }
 }
