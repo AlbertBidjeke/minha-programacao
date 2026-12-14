@@ -207,7 +207,7 @@ List<CalEvent> demoEvents() {
   final inRange = evs.where((e) => !e.lastDay.isBefore(start) && !e.startDay.isAfter(end)).toList();
   final byDay = <String, List<CalEvent>>{};
   for (final e in inRange) {
-    for (var d = e.startDay; !d.isAfter(e.lastDay); d = DateTime(d.year, d.month, d.day + 1)) {
+    for (var d = e.startDay.isBefore(start) ? start : e.startDay; !d.isAfter(end) && !d.isAfter(e.lastDay); d = DateTime(d.year, d.month, d.day + 1)) {
       (byDay[dayKey(d)] ??= []).add(e);
     }
   }

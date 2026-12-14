@@ -29,7 +29,7 @@ object NewEvents {
 
     fun setNotify(ctx: Context, on: Boolean) {
         p(ctx).edit().putBoolean("notifyNew", on).apply()
-        if (on) watch(ctx) else ctx.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+        updateWatch(ctx)
     }
 
     /** Ids dos compromissos destacados como NOVO no app. */
@@ -53,8 +53,14 @@ object NewEvents {
         val zone = ZoneId.systemDefault()
         val from = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val to = today.plusMonths(13).atStartOfDay(zone).toInstant().toEpochMilli()
-        val evs = CalendarReader.visibleEvents(ctx, from, to).filter { !it.lastDate.isBefore(today) }
-        val ids = evs.map { it.eventId.toString() }.toSet()
+        // Ocultar e reexibir uma agenda não transforma os eventos antigos em novidades.
+        val visible = CalendarReader.calendars(ctx).filter { it["visible"] == true }
+            .map { it["id"] as Long }.toSet() - CalendarReader.hidden(ctx)
+        val now = System.currentTimeMillis()
+        val upcoming = CalendarReader.events(ctx, from, to).filter { it.activeOrFuture(today, now) }
+        val evs = upcoming.filter { it.calendarId in visible }
+        val ids = upcoming.map { it.eventId.toString() }.toSet()
+        val visibleIds = evs.map { it.eventId.toString() }.toSet()
         val prefs = p(ctx)
         if (!prefs.getBoolean("knownInit", false)) {
             // primeira vez: tudo que já existe é "conhecido"
@@ -63,13 +69,17 @@ object NewEvents {
         }
         val known = prefs.getStringSet("known", emptySet()) ?: emptySet()
         val added = evs.filter { it.eventId.toString() !in known }.distinctBy { it.eventId }
-        val highlighted = (newIds(ctx) + added.map { it.eventId.toString() }).filter { it in ids }.toSet()
+        val highlighted = (newIds(ctx) + added.map { it.eventId.toString() }).filter { it in visibleIds }.toSet()
         prefs.edit().putStringSet("known", ids).putStringSet("newIds", highlighted).apply()
         return added
     }
 
     /** Pede ao Android para chamar o app quando a agenda mudar. */
-    fun watch(ctx: Context) {
+    fun updateWatch(ctx: Context) {
+        if (!notifyEnabled(ctx) && AgendaWidget.count(ctx) == 0) {
+            ctx.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+            return
+        }
         val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, CalendarWatchJob::class.java))
             .addTriggerContentUri(JobInfo.TriggerContentUri(CalendarContract.Events.CONTENT_URI, JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS))
             .setTriggerContentUpdateDelay(60_000) // espera a sincronização terminar
@@ -111,11 +121,11 @@ class CalendarWatchJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             try {
-                NewEvents.scanAndNotify(this)
+                if (NewEvents.notifyEnabled(this)) NewEvents.scanAndNotify(this)
                 AgendaWidget.updateAll(this)
             } catch (_: Exception) {
             } finally {
-                if (NewEvents.notifyEnabled(this)) NewEvents.watch(this) // o vigia vale uma vez: renova
+                NewEvents.updateWatch(this) // o vigia vale uma vez: renova
                 jobFinished(params, false)
             }
         }.start()

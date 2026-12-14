@@ -7,14 +7,25 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import android.os.Bundle
+import android.content.res.Configuration
 import android.widget.RemoteViews
 import java.time.LocalDate
 
 /** Widget da tela inicial: mostra os próximos compromissos. Toque abre o app. */
 class AgendaWidget : AppWidgetProvider() {
+    override fun onEnabled(ctx: Context) = NewEvents.updateWatch(ctx)
+    override fun onDisabled(ctx: Context) = NewEvents.updateWatch(ctx)
+
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        val v = build(ctx)
-        ids.forEach { mgr.updateAppWidget(it, v) }
+        val pending = goAsync()
+        Thread {
+            try { refresh(ctx, mgr, ids) } finally { pending.finish() }
+        }.start()
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        onUpdate(ctx, mgr, intArrayOf(id))
     }
 
     companion object {
@@ -32,11 +43,21 @@ class AgendaWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, AgendaWidget::class.java))
             if (ids.isEmpty()) return
-            val v = build(ctx)
-            ids.forEach { mgr.updateAppWidget(it, v) }
+            refresh(ctx, mgr, ids)
         }
 
-        fun build(ctx: Context): RemoteViews {
+        private fun refresh(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+            val heightKey = if (ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+            ids.groupBy { id ->
+                val height = mgr.getAppWidgetOptions(id).getInt(heightKey, 290)
+                ((height - 52) / 58).coerceIn(1, rows.size)
+            }.forEach { (limit, widgets) ->
+                mgr.updateAppWidget(widgets.toIntArray(), build(ctx, limit))
+            }
+        }
+
+        private fun build(ctx: Context, limit: Int): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.agenda_widget)
             val open = PendingIntent.getActivity(
                 ctx, 0,
@@ -61,11 +82,16 @@ class AgendaWidget : AppWidgetProvider() {
             val now = System.currentTimeMillis()
             val evs = try {
                 CalendarReader.visibleEvents(ctx, now - 86_400_000L, now + 90L * 86_400_000L)
-                    .filter { !it.lastDate.isBefore(today) }
-                    .take(rows.size)
-            } catch (e: Exception) { emptyList() }
+                    .filter { it.activeOrFuture(today, now) }
+                    .sortedWith(compareBy<Ev> { maxOf(today, it.startDate) }
+                        .thenBy { it.allDay }.thenBy { it.begin })
+                    .take(limit)
+            } catch (e: Exception) {
+                message("Falha ao ler a agenda. Toque para tentar novamente.")
+                return v
+            }
 
-            if (evs.isEmpty()) { message("Nenhum compromisso nos próximos dias ☀️"); return v }
+            if (evs.isEmpty()) { message("Sem compromissos nos próximos 90 dias"); return v }
 
             v.setViewVisibility(R.id.empty, View.GONE)
             rows.forEachIndexed { i, r ->
@@ -75,7 +101,13 @@ class AgendaWidget : AppWidgetProvider() {
                 v.setInt(r[1], "setColorFilter", Palette.forEvent(e))
                 v.setTextViewText(r[2], e.title)
                 v.setTextViewText(r[3], Fmt.date(e) + if (e.location.isNotBlank()) " · ${e.location}" else "")
-                v.setTextViewText(r[4], Fmt.whenLabel(e, today))
+                val label = when {
+                    !e.allDay && e.begin <= now && e.end > now -> "Agora"
+                    !e.allDay && e.startDate == today -> Fmt.hm(e.begin)
+                    e.allDay && e.startDate <= today -> "Dia todo"
+                    else -> Fmt.whenLabel(e, today)
+                }
+                v.setTextViewText(r[4], label)
             }
             return v
         }

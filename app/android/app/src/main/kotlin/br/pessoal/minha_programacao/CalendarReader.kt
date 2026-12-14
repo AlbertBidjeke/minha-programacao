@@ -26,6 +26,9 @@ data class Ev(
             return if (e.isBefore(startDate)) startDate else e
         }
 
+    fun activeOrFuture(today: LocalDate, now: Long) =
+        if (allDay) !lastDate.isBefore(today) else end > now || begin >= now
+
     fun toMap(): Map<String, Any?> = mapOf(
         "eventId" to eventId, "title" to title, "location" to location, "desc" to desc,
         "begin" to begin, "end" to end, "allDay" to allDay, "calendarId" to calendarId,

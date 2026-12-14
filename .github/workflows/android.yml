@@ -11,7 +11,7 @@ on:
       novidades:
         description: Texto exibido no aviso de atualização
         type: string
-        default: Navegação entre meses, botão Hoje e melhorias na atualização da agenda e nos avisos.
+        default: Veja os próximos sete dias no Início, consulte dias livres no Resumo e redimensione o widget para mostrar até quatro compromissos. Corrigimos as datas de eventos recorrentes e a leitura dos meses mais distantes.
 
 permissions:
   contents: read

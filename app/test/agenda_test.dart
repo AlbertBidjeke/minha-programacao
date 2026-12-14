@@ -86,6 +86,8 @@ void main() {
     await tester.tap(find.text('Tentar de novo'));
     await tester.pumpAndSettle();
     expect(find.byType(HeroCard), findsOneWidget);
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
     final first = tester.widget<Header>(find.byType(Header)).start;
     await tester.tap(find.bySemanticsLabel('Próximo mês'));
     await tester.pumpAndSettle();
@@ -96,12 +98,14 @@ void main() {
     await tester.tap(find.text('Hoje'));
     await tester.pumpAndSettle();
     expect(tester.widget<Header>(find.byType(Header)).start, first);
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
     fail = true;
     await tester.tap(find.byTooltip('Atualizar agenda'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Última leitura'), findsOneWidget);
     expect(find.byType(HeroCard), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Menu'));
+    await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Notificações desativadas no Android'));
     await tester.pumpAndSettle();
