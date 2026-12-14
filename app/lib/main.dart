@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,6 +66,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Set<int> hidden = {};
   late DateTime start;
   DateTime? lastSync;
+  bool syncing = false, syncFailed = false, notificationsBlocked = false;
+  int refreshId = 0;
+
   String? flashId;
   final scroll = ScrollController();
   final cardKeys = <String, GlobalKey>{};
@@ -92,6 +95,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     lookChanged.removeListener(_onLook);
+    scroll.dispose();
     super.dispose();
   }
 
@@ -121,54 +125,84 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _autoCheckUpdate();
   }
 
-  Future<void> _check() async {
-    String p;
-    try { p = await _ch.invokeMethod<String>('status') ?? 'ask'; } catch (_) { p = 'ask'; }
+  // Uma resposta antiga não deve substituir dados de uma atualização mais recente.
+  Future<void> _check({bool request = false}) async {
     if (!mounted) return;
-    setState(() => perm = p);
-    if (p == 'granted') await _load();
-  }
-
-  Future<void> _load() async {
-    final t = today();
+    final id = ++refreshId;
+    bool current() => mounted && id == refreshId;
+    setState(() => syncing = true);
     try {
-      final cals = await _ch.invokeListMethod<Map>('calendars') ?? [];
+      final p = await _ch.invokeMethod<String>(request ? 'request' : 'status');
+      if (!current()) return;
+      if (p == null) throw StateError('Permissão desconhecida');
+      setState(() {
+        perm = p;
+        if (request) {
+          demo = false;
+          final t = today();
+          start = DateTime(t.year, t.month);
+        }
+        if (p != 'granted') {
+          all = [];
+          calendars = [];
+          lastSync = null;
+          newIds = {};
+        }
+      });
+      if (p != 'granted') return;
+      final t = today();
+      final cals = await _ch.invokeListMethod<Map>('calendars');
+      if (!current()) return;
       final evs = await _ch.invokeListMethod<Map>('events', {
         'from': DateTime(t.year, t.month - 6).millisecondsSinceEpoch,
         'to': DateTime(t.year, t.month + 13).millisecondsSinceEpoch,
-      }) ?? [];
-      if (!mounted) return;
+      });
+      if (!current()) return;
+      if (cals == null || evs == null) throw StateError('Agenda indisponível');
+      final loaded = colorize(evs.map(CalEvent.fromMap).toList());
       setState(() {
         calendars = cals;
-        all = colorize(evs.map(CalEvent.fromMap).toList());
+        all = loaded;
         lastSync = DateTime.now();
+        syncFailed = false;
       });
-      _ch.invokeMethod('setHidden', {'ids': hidden.map((e) => '$e').toList()}).catchError((_) => null);
+    } catch (_) {
+      if (current()) {
+        setState(() {
+          if (perm == 'loading') perm = 'ask';
+          syncFailed = true;
+        });
+        if (perm != 'granted') _toast('Não consegui verificar a permissão da agenda.');
+      }
+      return;
+    } finally {
+      if (current()) setState(() => syncing = false);
+    }
+
+    // Os avisos podem falhar mesmo quando a agenda foi lida corretamente.
+    _ch.invokeMethod('setHidden', {'ids': hidden.map((e) => '$e').toList()}).catchError((_) => null);
+    try {
       final w = await _ch.invokeMapMethod<String, dynamic>('weeklyStatus');
-      if (mounted && w != null) setState(() => weekly = w['enabled'] == true);
+      if (!current()) return;
+      if (w != null) {
+        setState(() {
+          weekly = w['enabled'] == true;
+          notificationsBlocked = w['notif'] == false;
+        });
+      }
       final n = await _ch.invokeMapMethod<String, dynamic>('newEvents');
-      if (mounted && n != null) {
+      if (current() && n != null) {
         setState(() {
           newIds = ((n['ids'] as List?) ?? []).map((e) => int.tryParse('$e')).whereType<int>().toSet();
           notifyNew = n['notify'] == true;
         });
       }
-    } catch (e) {
-      _toast('Não consegui ler a agenda agora. Tente de novo.');
+    } catch (_) {
+      if (current()) _toast('Não consegui verificar os avisos da agenda.');
     }
   }
 
-  Future<void> _ask() async {
-    String p;
-    try { p = await _ch.invokeMethod<String>('request') ?? 'ask'; } catch (_) { p = 'ask'; }
-    setState(() { perm = p; demo = false; });
-    if (p == 'granted') {
-      final t = today();
-      start = DateTime(t.year, t.month);
-      await _load();
-      _toast('Pronto! Sua agenda está aqui. 🎉');
-    }
-  }
+  Future<void> _ask() => _check(request: true);
 
   void _toast(String m) {
     if (!mounted) return;
@@ -380,7 +414,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     prefs?.setBool('tipWeekly', true);
     final res = await _ch.invokeMethod<bool>('setWeekly', {'on': on}).catchError((_) => false) ?? false;
     if (!mounted) return;
-    setState(() => weekly = res);
+    setState(() { weekly = res; if (on) notificationsBlocked = !res; });
     if (on && res) _toast('Combinado! Toda segunda, às 8h, chega o resumo da sua semana.');
     if (on && !res) _toast('Para receber o resumo, permita as notificações do app.');
   }
@@ -400,7 +434,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     prefs?.setBool('tipNew', true);
     final res = await _ch.invokeMethod<bool>('setNotifyNew', {'on': on}).catchError((_) => false) ?? false;
     if (!mounted) return;
-    setState(() => notifyNew = res);
+    setState(() { notifyNew = res; if (on) notificationsBlocked = !res; });
     if (on && res) _toast('Combinado! Quando aparecer um compromisso novo, eu aviso. ✨');
     if (on && !res) _toast('Para receber o aviso, permita as notificações do app.');
   }
@@ -552,9 +586,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final evs = events;
     final m1 = start, m2 = DateTime(start.year, start.month + 1);
     final (:inRange, :byDay) = periodData(evs, start, look.months);
-    final t = today();
-    final next = evs.where((e) => !e.lastDay.isBefore(t)).firstOrNull;
-    final noGoogle = !demo && !calendars.any((c) => c['google'] == true);
+    final next = nextEvent(evs, DateTime.now());
+    final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
     return Scaffold(
       body: Background(
@@ -562,7 +595,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           bottom: false,
           child: RefreshIndicator(
             color: gold,
-            onRefresh: () async { if (!demo) await _load(); },
+            onRefresh: () async { if (!demo) await _check(); },
             child: ListView(
               controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),
@@ -571,12 +604,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1), onToday: _goToday, onMenu: _menu,
                     onShare: () => _openShare(evs)),
                 const SizedBox(height: 14),
+                if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (upd != null) _updateCard(),
                 _shortcuts(),
                 if (demo) _demoBar(),
                 if (!demo && newIds.isNotEmpty) _newCard(evs),
                 if (noGoogle) _noGoogleTip(),
-                ?_currentTip(),
+                if (!demo && lastSync != null) ?_currentTip(),
                 if (next != null && look.showHero) ...[
                   HeroCard(e: next, onTap: () {
                     setState(() => start = DateTime(next.startDay.year, next.startDay.month));
@@ -584,37 +618,35 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   }),
                   const SizedBox(height: 14),
                 ],
-                GestureDetector(
-                  onHorizontalDragEnd: (d) {
-                    final v = d.primaryVelocity ?? 0;
-                    if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
-                  },
-                  child: Column(children: [
-                    MonthPanel(month: m1, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
-                    if (look.months == 2) ...[
-                      const SizedBox(height: 14),
-                      MonthPanel(month: m2, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                TimelinePanel(
-                  events: inRange, photos: photos, flashId: flashId, newIds: demo ? const {} : newIds,
-                  keyFor: (e) => cardKeys.putIfAbsent(e.id, () => GlobalKey()),
-                  onTap: _cardOptions,
-                ),
-                if (look.showLegend) ...[
+                if (demo || lastSync != null) ...[
+                  GestureDetector(
+                    onHorizontalDragEnd: (d) {
+                      final v = d.primaryVelocity ?? 0;
+                      if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
+                    },
+                    child: Column(children: [
+                      MonthPanel(month: m1, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
+                      if (look.months == 2) ...[
+                        const SizedBox(height: 14),
+                        MonthPanel(month: m2, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
+                      ],
+                    ]),
+                  ),
                   const SizedBox(height: 14),
-                  LegendPanel(events: inRange),
+                  TimelinePanel(
+                    events: inRange, photos: photos, flashId: flashId, newIds: demo ? const {} : newIds,
+                    keyFor: (e) => cardKeys.putIfAbsent(e.id, () => GlobalKey()),
+                    onTap: _cardOptions,
+                  ),
+                  if (look.showLegend) ...[
+                    const SizedBox(height: 14),
+                    LegendPanel(events: inRange),
+                  ],
+                  if (look.showSummary) ...[
+                    const SizedBox(height: 14),
+                    SummaryPanel(events: inRange, busyDays: byDay.length, quote: look.quote),
+                  ],
                 ],
-                if (look.showSummary) ...[
-                  const SizedBox(height: 14),
-                  SummaryPanel(events: inRange, busyDays: byDay.length, quote: look.quote),
-                ],
-                const SizedBox(height: 16),
-                if (lastSync != null && !demo)
-                  Text('Atualizado às ${pad(lastSync!.hour)}:${pad(lastSync!.minute)} · puxe para baixo para atualizar',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: fgSoft)),
               ],
             ),
           ),
@@ -705,19 +737,39 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ],
               if (!demo) ...[
                 const SizedBox(height: 8),
+                if (notificationsBlocked)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.notifications_off_outlined, color: gold),
+                    title: const Text('Notificações desativadas no Android'),
+                    subtitle: const Text('Toque para abrir as configurações de avisos'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _ch.invokeMethod('openNotifications').catchError((_) {
+                        _toast('Abra as notificações do app nas configurações do Android.');
+                        return null;
+                      });
+                    },
+                  ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: gold,
                   value: weekly,
                   title: const Text('Resumo da semana'),
                   subtitle: const Text('Um aviso toda segunda, às 8h'),
-                  onChanged: (v) async { await _setWeekly(v); setSheet(() {}); },
+                  onChanged: (v) async { await _setWeekly(v); if (ctx.mounted) setSheet(() {}); },
                 ),
-                if (weekly)
+                if (weekly && !notificationsBlocked)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
-                      onPressed: () => _ch.invokeMethod('testWeekly'),
+                      onPressed: () async {
+                        try {
+                          await _ch.invokeMethod('testWeekly');
+                        } catch (_) {
+                          _toast('Não consegui mostrar o resumo da semana.');
+                        }
+                      },
                       child: Text('Ver como fica o aviso agora', style: TextStyle(color: gold)),
                     ),
                   ),
@@ -727,7 +779,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   value: notifyNew,
                   title: const Text('Aviso de compromisso novo'),
                   subtitle: const Text('Quando o Muse (ou você) colocar algo na agenda'),
-                  onChanged: (v) async { await _setNotifyNew(v); setSheet(() {}); },
+                  onChanged: (v) async { await _setNotifyNew(v); if (ctx.mounted) setSheet(() {}); },
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

@@ -44,7 +44,7 @@ object CalendarReader {
         (prefs(ctx).getStringSet("hidden", emptySet()) ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()
 
     fun calendars(ctx: Context): List<Map<String, Any?>> {
-        if (!granted(ctx)) return emptyList()
+        check(granted(ctx)) { "Sem acesso à agenda" }
         val out = mutableListOf<Map<String, Any?>>()
         val proj = arrayOf(
             CalendarContract.Calendars._ID,
@@ -54,7 +54,8 @@ object CalendarReader {
             CalendarContract.Calendars.CALENDAR_COLOR,
             CalendarContract.Calendars.VISIBLE,
         )
-        ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null)?.use { c ->
+        ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null).use { c ->
+            checkNotNull(c) { "O Android não retornou a agenda" }
             while (c.moveToNext()) {
                 out.add(mapOf(
                     "id" to c.getLong(0),
@@ -70,7 +71,7 @@ object CalendarReader {
     }
 
     fun events(ctx: Context, from: Long, to: Long): List<Ev> {
-        if (!granted(ctx)) return emptyList()
+        check(granted(ctx)) { "Sem acesso à agenda" }
         val out = mutableListOf<Ev>()
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, from); ContentUris.appendId(it, to)
@@ -89,7 +90,8 @@ object CalendarReader {
             CalendarContract.Instances.STATUS,               // 10
             CalendarContract.Instances.SELF_ATTENDEE_STATUS, // 11
         )
-        ctx.contentResolver.query(uri, proj, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+        ctx.contentResolver.query(uri, proj, null, null, "${CalendarContract.Instances.BEGIN} ASC").use { c ->
+            checkNotNull(c) { "O Android não retornou a agenda" }
             while (c.moveToNext()) {
                 if (c.getInt(10) == CalendarContract.Events.STATUS_CANCELED) continue
                 if (c.getInt(11) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue
