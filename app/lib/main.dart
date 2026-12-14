@@ -784,7 +784,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Header(start:start, create:demo?null:_newEvent,pickDate:_pickDate, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==2||agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (tab == 0 && !demo)
-                  HomeMuseBar(open:_openMuse),
+                  HomeMuseBar(open:_openMuse, speak:_speak),
                 if (!demo && (syncFailed || syncing))
                   SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
@@ -1002,15 +1002,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por texto e organizar viagens.\n\n'
-                      '✈️  Viagem: use "Viagem" ou "Auditoria" no nome\n'
+                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por voz e organizar viagens.\n\n'
+                      '✈️  Viagem: voos, trechos e hospedagens são reconhecidos automaticamente\n'
                       '🛏️  Folga: "Folga", "Férias" ou "Feriado"\n'
                       '🎓  Formatura   💍  Casamento   🎂  Aniversário\n'
                       '🎨  A cor que você escolher no evento aparece aqui\n'
                       '📍  O local do evento aparece em destaque\n'
                       '👆  Toque num cartão para abrir no Google Agenda ou escolher uma foto\n'
                       '📤  Botão de compartilhar (no topo): manda a programação como imagem\n'
-                      '✨  Botão "Abrir o Muse": peça ao Muse para mudar a agenda; o que for novo ganha a etiqueta NOVO\n'
+                      '✨  Use "Falar" para ditar e revisar o pedido ou "Abrir o Muse" para entrar direto\n'
                       '🗺️  Toque num cartão com endereço e escolha "Ver o caminho no mapa"',
                       style: TextStyle(fontSize: 14.5, height: 1.55, color: fgSoft),
                     ),

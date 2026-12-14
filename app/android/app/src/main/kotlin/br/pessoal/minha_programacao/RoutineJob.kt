@@ -34,7 +34,7 @@ class RoutineJob : JobService() {
         ).mapValues { Regex(it.value,RegexOption.IGNORE_CASE) }
         private fun category(e: Ev, style: JSONObject?): String {
             val explicit = style?.optString("category").orEmpty()
-            if (explicit.isNotEmpty()) return explicit
+            if (explicit.isNotBlank() && explicit != "null") return explicit
             if (AgendaWidget.isTrip(e)) return "travel"
             return patterns.entries.firstOrNull { it.value.containsMatchIn(e.title+" "+e.desc) }?.key ?: "other"
         }

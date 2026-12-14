@@ -4,7 +4,7 @@ Na tela **Hoje**, toque em **Abrir o Muse** para abrir o aplicativo externo. O a
 
 O céu de **Hoje** acompanha o relógio do celular. Das 6h às 18h, o sol atravessa a paisagem. À noite aparecem a lua e as estrelas. Os horários são ilustrativos e dispensam localização. A animação respeita a preferência de movimento reduzido.
 
-Toque no microfone ao lado do **+** ou em **Rotina → Criar por voz**. Diga “Dentista amanhã às três da tarde”. Confira a frase e corrija o que precisar. O serviço de voz do Android pode usar a internet para transcrever o áudio. O app recebe o texto.
+Toque em **Falar** ao lado de **Abrir o Muse** ou em **Rotina → Criar por voz**. Diga “Dentista amanhã às três da tarde”. Confira a frase e corrija o que precisar. O serviço de voz do Android pode usar a internet para transcrever o áudio. O app recebe o texto.
 
 - Se o Muse aceitar compartilhamento de texto, toque em **Enviar ao Muse** e conclua o envio no Android. Caso contrário, use **Copiar e abrir o Muse** e cole a frase lá. Confira o resultado no Muse. Esse caminho não cria outro compromisso na agenda.
 - Para agendar aqui, escolha **Revisar na agenda** quando o app identificar a data e o horário. Confira os detalhes e salve.
@@ -72,7 +72,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 | Ideia | Como usar |
 |---|---|
-| 24 | Rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. |
+| 24 | Rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. Em Hoje, toque em **Roteiro** ao lado do dia para ver só a viagem daquela data. |
 | 25 | Com o local preenchido, Mapa abre o aplicativo de mapas do celular. |
 | 26 | Cada roteiro informa o intervalo de dias fora, contando as datas inicial e final. |
 | 27 | Em Organizar, lance despesas em reais. Os gastos são locais e somados por série em cada roteiro. |
@@ -94,7 +94,7 @@ Use **Ajustes → Widgets → Adicionar widget** ou segure um espaço vazio na t
 | 30 | Próximo compromisso destaca o próximo evento futuro. |
 | 31 | Minha semana mostra os próximos sete dias. |
 | 32 | Mês mostra a grade quando há espaço. Amplie o widget para ver os dias ocupados em destaque. Em tamanhos menores, aparece uma lista. |
-| 33 | Viagens usa a categoria escolhida no cartão. Sem categoria, reconhece termos como voo, viagem e auditoria no título ou na descrição original. |
+| 33 | Viagens usa a categoria escolhida no cartão. Sem categoria, o app e os widgets procuram sinais como “GRU → REC”, “LA 3456”, reservas de hospedagem e passagens no título e no início da descrição. O local ajuda a interpretar “Chegada” ou “Check-in”. A identificação é local e pode errar. Para corrigir, toque no evento e escolha uma categoria em **Personalizar cartão**. Nada é gravado na agenda por essa detecção. |
 | 34 | Contagem indica dias ou uma estimativa de minutos até o próximo evento. Não é um cronômetro em tempo real. |
 | 35 | Dias livres procura datas livres nos próximos 30 dias. |
 | 36 | Personalize limite de itens, cores, opacidade, agenda e privacidade separadamente por widget. |

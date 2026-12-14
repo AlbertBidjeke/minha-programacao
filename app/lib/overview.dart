@@ -110,22 +110,70 @@ class DayOptions extends StatelessWidget {
 }
 
 class HomeMuseBar extends StatelessWidget {
-  final VoidCallback open;
-  const HomeMuseBar({super.key, required this.open});
+  final VoidCallback open, speak;
+  const HomeMuseBar({super.key, required this.open, required this.speak});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: FilledButton.icon(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(55),
-        backgroundColor: gold,
-        foregroundColor: onAccent,
-      ),
-      onPressed: open,
-      icon: const Icon(Icons.auto_awesome, size: 25),
-      label: const Text(
-        'Abrir o Muse',
-        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21),
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Material(
+      color: Color.alphaBlend(gold.withValues(alpha: .12), th.panelSolid),
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final large =
+                MediaQuery.textScalerOf(context).scale(16) > 19 ||
+                constraints.maxWidth < 274;
+            final launch = TextButton.icon(
+              onPressed: open,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                foregroundColor: fg,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              ),
+              icon: const Icon(Icons.auto_awesome, size: 21),
+              label: const Text(
+                'Abrir o Muse',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            );
+            final voice = Tooltip(
+              message: 'Criar por voz',
+              child: FilledButton.icon(
+                onPressed: speak,
+                style: FilledButton.styleFrom(
+                  backgroundColor: gold,
+                  foregroundColor: onAccent,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
+                  minimumSize: const Size(0, 48),
+                ),
+                icon: const Icon(Icons.mic_rounded, size: 22),
+                label: const Text(
+                  'Falar',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            );
+            if (large) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [launch, voice],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(flex: 3, child: launch),
+                Expanded(flex: 2, child: voice),
+              ],
+            );
+          },
+        ),
       ),
     ),
   );

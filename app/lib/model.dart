@@ -1,3 +1,4 @@
+import 'travel.dart';
 import 'package:material_ui/material_ui.dart';
 
 /* ---------------------------------------------------------------------------
@@ -55,8 +56,8 @@ class EvType {
 }
 
 final types = <EvType>[
-  EvType('travel', RegExp(r'viage|hotel|hospedagem|embarque|passagem a[ée]rea|voo|v[ôo]o|aeroporto|auditoria|visita t[ée]cnica|trip|flight', caseSensitive: false),
-      Icons.flight, Scene.beach, 'viagem de trabalho', 'viagens de trabalho'),
+  EvType('travel', null,
+      Icons.flight, Scene.beach, 'viagem', 'viagens'),
   EvType('off', RegExp(r'folga|f[ée]rias|descanso|day ?off|feriado|recesso', caseSensitive: false),
       Icons.hotel, Scene.none, 'dia de folga', 'dias de folga', countDays: true),
   EvType('grad', RegExp(r'formatura|cola[çc][ãa]o|gradua', caseSensitive: false),
@@ -74,8 +75,8 @@ final types = <EvType>[
 ];
 const otherType = EvType('other', null, Icons.event, Scene.none, 'outro compromisso', 'outros compromissos');
 
-EvType typeOf(String title, String desc) =>
-    types.firstWhere((t) => t.re!.hasMatch('$title $desc'), orElse: () => otherType);
+EvType typeOf(String title, String desc, [String location = '']) =>
+    types.firstWhere((t) => t.key == 'travel' ? isTravel(title, desc, location) : t.re!.hasMatch('$title $desc'), orElse: () => otherType);
 
 /* ---------------------------------------------------------------------------
    Datas
@@ -113,7 +114,7 @@ class CalEvent {
   String? originalTitle;
   String? originalLocation;
   final EvType? _overrideType;
-  late final EvType type = _overrideType ?? typeOf(title, desc);
+  late final EvType type = _overrideType ?? typeOf(originalTitle ?? title, desc, originalLocation ?? location);
 
   String get styleKey => '$calendarId:$eventId';
 

@@ -148,10 +148,12 @@ extension _TripDetails on _HomeState {
   }
 
   void _trips() => _page('Minhas viagens', _tripContent);
-  List<Widget> _tripContent(BuildContext c, Redraw r) {
-    final trips = itineraries(periodData(events, start, look.months).inRange);
+  List<Widget> _tripContent(BuildContext c, Redraw r, {CalEvent? focus}) {
+    final trips = itineraries(
+      focus == null ? periodData(events, start, look.months).inRange : events,
+    ).where((group) => focus == null || group.any((e) => e.id == focus.id));
     return [
-      if (!demo)
+      if (!demo && focus == null)
         FilledButton.icon(
           onPressed: () {
             if (writable.isEmpty) {
@@ -173,11 +175,13 @@ extension _TripDetails on _HomeState {
           icon: const Icon(Icons.add),
           label: const Text('Nova viagem'),
         ),
-      const SizedBox(height: 10),
-      Text(
-        'Viagens em dias seguidos formam um roteiro.',
-        style: TextStyle(color: fgSoft),
-      ),
+      if (focus == null) ...[
+        const SizedBox(height: 10),
+        Text(
+          'Voos, reservas e hospedagens em dias seguidos formam um roteiro. Para corrigir a categoria, toque no evento e personalize o cartão.',
+          style: TextStyle(color: fgSoft),
+        ),
+      ],
       if (trips.isEmpty)
         const ListTile(
           title: Text('Sem viagens neste período.'),
