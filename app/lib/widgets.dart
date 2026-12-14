@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'look.dart';
 import 'model.dart';
@@ -23,8 +22,8 @@ const ink = Color(0xFF121826);
 const paper = Color(0xFFF3F4F7);
 const line = Color(0xFFE3E5EA);
 
-TextStyle serif(double size, {Color? color}) => GoogleFonts.dmSerifDisplay(fontSize: size, color: color ?? fg, height: 1.05);
-TextStyle hand(double size, {Color? color}) => GoogleFonts.caveat(fontSize: size, color: color ?? gold, fontWeight: FontWeight.w600, height: 1);
+TextStyle serif(double size, {Color? color}) => TextStyle(fontFamily:'DMSerifDisplay',fontSize: size, color: color ?? fg, height: 1.05);
+TextStyle hand(double size, {Color? color}) => TextStyle(fontFamily:'Caveat',fontSize: size, color: color ?? gold, fontWeight: FontWeight.w600, height: 1);
 
 class Background extends StatelessWidget {
   final Widget child;
@@ -64,7 +63,7 @@ class Panel extends StatelessWidget {
     decoration: BoxDecoration(
       color: gradient == null ? panelColor : null,
       gradient: gradient,
-      border: Border.all(color: goldSoft, width: 1.5),
+      border: Border.all(color: fg.withValues(alpha:.12)),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Material(type: MaterialType.transparency, child: child),
@@ -209,7 +208,8 @@ class HeroCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Panel(
-        gradient: LinearGradient(colors: [Color.lerp(th.panelSolid, e.color, th.dark ? .32 : .22)!, panelColor], stops: const [0, .75]),
+        padding: const EdgeInsets.all(15),
+        gradient: LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors: [Color.lerp(th.panelSolid, e.color, th.dark ? .23 : .13)!, th.panelSolid]),
         child: Row(
           children: [
             Container(
@@ -223,14 +223,15 @@ class HeroCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PRÓXIMO · ${when.toUpperCase()}', style: TextStyle(color: gold, fontSize: 12, letterSpacing: 1, fontWeight: FontWeight.w700)),
+                  Text(when.toUpperCase(), style: TextStyle(color: fgSoft, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
                     e.title,
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: fg),
                   ),
                   const SizedBox(height: 2),
-                  Text('$main ($dw)${e.location.isNotEmpty ? ' · ${e.location}' : ''}', style: TextStyle(fontSize: 15, color: fgSoft)),
+                  Text('$main · $dw', style: TextStyle(fontSize: 14, color: fgSoft)),
+                  if(e.location.isNotEmpty)Text(e.location,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:13,color:fgSoft)),
                 ],
               ),
             ),
@@ -273,7 +274,7 @@ class MonthPanel extends StatelessWidget {
       final has = evs.isNotEmpty;
       final c = has ? evs.first.color : null;
       final tile = GestureDetector(
-        onTap: has ? () => onTapDay(d) : null,
+        onTap: () => onTapDay(d),
         child: Container(
           decoration: BoxDecoration(border: border),
           child: Stack(
@@ -380,7 +381,7 @@ class MonthPanel extends StatelessWidget {
                   ),
                   for (var r = 0; r < cells.length / 7; r++)
                     Row(
-                      children: [for (var c = 0; c < 7; c++) Expanded(child: AspectRatio(aspectRatio: 1.08, child: cell(cells[r * 7 + c], c)))],
+                      children: [for (var c = 0; c < 7; c++) Expanded(child: AspectRatio(aspectRatio: 1.18, child: cell(cells[r * 7 + c], c)))],
                     ),
                 ],
               ),

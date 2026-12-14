@@ -31,7 +31,7 @@ const themes = <AppTheme>[
       fg: Colors.white, fgSoft: Color(0xFFD5DAE3)),
   AppTheme(id: 'claro', name: 'Claro', dark: false,
       bg: [Color(0xFFFBF6EE), Color(0xFFF5EDE0), Color(0xFFEFE4D3)], glow: Color(0x66F6B36B),
-      panel: Color(0xF2FFFFFF), accent: Color(0xFFB07D2B), onAccent: Colors.white,
+      panel: Color(0xF2FFFFFF), accent: Color(0xFF815611), onAccent: Colors.white,
       fg: Color(0xFF2B2420), fgSoft: Color(0xFF6E645B)),
   AppTheme(id: 'rosa', name: 'Rosa', dark: true,
       bg: [Color(0xFF3A1D2D), Color(0xFF24121D), Color(0xFF170B13)], glow: Color(0x66FF7FA8),

@@ -3,7 +3,7 @@ import 'planning.dart';
 
 Draft? parseAppointment(String input, int calendar, DateTime now) {
   final match = RegExp(
-    r'^(.+?)\s+(hoje|amanh[ãa]|\d{1,2}/\d{1,2}(?:/\d{4})?)(?:\s+[àa]s)?\s+(\d{1,2})(?:[h:](\d{2})?)?(?:\s+por\s+(\d+)\s*(min|h))?(?:\s+em\s+(.+))?$',
+    r'^(.+?)\s+(hoje|amanh[ãa]|segunda(?:-feira)?|ter[çc]a(?:-feira)?|quarta(?:-feira)?|quinta(?:-feira)?|sexta(?:-feira)?|s[áa]bado|domingo|\d{1,2}/\d{1,2}(?:/\d{4})?)(?:\s+[àa]s)?\s+(\d{1,2})(?:(?:[h:](\d{2}))|h)?(?:\s+por\s+(\d+)\s*(min|h))?(?:\s+em\s+(.+))?$',
     caseSensitive: false,
   ).firstMatch(input.trim());
   if (match == null) return null;
@@ -15,6 +15,27 @@ Draft? parseAppointment(String input, int calendar, DateTime now) {
       (match[6]?.toLowerCase() == 'h' ? 60 : 1);
   if (hour > 23 || minute > 59 || duration < 1 || duration > 1440) return null;
   var d = plusDays(dayOnly(now), date.startsWith('amanh') ? 1 : 0);
+  final weekday =
+      [
+        'segunda',
+        'terça',
+        'quarta',
+        'quinta',
+        'sexta',
+        'sábado',
+        'domingo',
+      ].indexOf(
+        date
+            .split('-')
+            .first
+            .replaceAll('terca', 'terça')
+            .replaceAll('sabado', 'sábado'),
+      ) +
+      1;
+  if (weekday > 0) {
+    final delta = (weekday - now.weekday) % 7;
+    d = plusDays(d, delta == 0 ? 7 : delta);
+  }
   if (date.contains('/')) {
     final p = date.split('/').map(int.parse).toList();
     final year = p.length == 3
@@ -40,6 +61,21 @@ Draft? parseAppointment(String input, int calendar, DateTime now) {
   );
 }
 
+// A long meeting may overlap several mutually disjoint shorter meetings.
+List<CalEvent> conflictingEvents(Iterable<CalEvent> events) {
+  final ordered = events.where((e) => e.end.isAfter(e.start)).toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+  final hits = <CalEvent>{};
+  CalEvent? furthest;
+  for (final e in ordered) {
+    if (furthest != null && furthest.end.isAfter(e.start)) {
+      hits.addAll([furthest, e]);
+    }
+    if (furthest == null || furthest.end.isBefore(e.end)) furthest = e;
+  }
+  return ordered.where(hits.contains).toList();
+}
+
 DateTime? freeSlot(
   List<CalEvent> events,
   DateTime day,
@@ -48,23 +84,37 @@ DateTime? freeSlot(
   int until,
   int minutes,
   int buffer,
-) {
+) => freeSlots(events, day, now, from, until, minutes, buffer).firstOrNull;
+
+Iterable<DateTime> freeSlots(
+  List<CalEvent> events,
+  DateTime day,
+  DateTime now,
+  int from,
+  int until,
+  int minutes,
+  int buffer,
+) sync* {
   final end = DateTime(day.year, day.month, day.day, until);
   var t = DateTime(day.year, day.month, day.day, from);
   final gap = Duration(minutes: buffer);
   final length = Duration(minutes: minutes);
+  final relevant = events
+      .where(
+        (e) => e.end.isAfter(t.subtract(gap)) && e.start.isBefore(end.add(gap)),
+      )
+      .toList();
   while (!t.add(length).isAfter(end)) {
     if (!t.isBefore(now) &&
-        !events.any(
+        !relevant.any(
           (e) =>
               e.start.isBefore(t.add(length).add(gap)) &&
               e.end.isAfter(t.subtract(gap)),
         )) {
-      return t;
+      yield t;
     }
     t = t.add(const Duration(minutes: 15));
   }
-  return null;
 }
 
 int occupiedMinutes(Iterable<CalEvent> events, DateTime day) {
@@ -103,3 +153,7 @@ List<List<CalEvent>> itineraries(List<CalEvent> items) {
   }
   return list;
 }
+
+List<Map> plannerCalendars(List<Map> writable, Set<int>? selected) => writable
+    .where((c) => selected == null || selected.contains(c['id']))
+    .toList();

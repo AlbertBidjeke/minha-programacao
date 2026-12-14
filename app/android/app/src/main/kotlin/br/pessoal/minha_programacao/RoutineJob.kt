@@ -23,7 +23,21 @@ class RoutineJob : JobService() {
         private const val CHANNEL = "rotina"
         private val work = Regex("reuni[ãa]o|meeting|treinamento|workshop|apresenta", RegexOption.IGNORE_CASE)
         private val health = Regex("m[ée]dic|consulta|exame|dentista|terapia", RegexOption.IGNORE_CASE)
-        fun enabled(o: JSONObject) = listOf("daily","changes","all","travel","work","health").any { o.optBoolean(it) }
+        fun enabled(o: JSONObject) = o.keys().asSequence().any { it!="quiet" && o.optBoolean(it) }
+        private val patterns = linkedMapOf(
+            "off" to "folga|f[ée]rias|descanso|day ?off|feriado|recesso",
+            "grad" to "formatura|cola[çc][ãa]o|gradua",
+            "wedding" to "casamento|noivado|bodas|wedding",
+            "bday" to "anivers[áa]rio|niver|birthday",
+            "health" to health.pattern, "work" to work.pattern,
+            "love" to "encontro|jantar|cinema|show"
+        ).mapValues { Regex(it.value,RegexOption.IGNORE_CASE) }
+        private fun category(e: Ev, style: JSONObject?): String {
+            val explicit = style?.optString("category").orEmpty()
+            if (explicit.isNotEmpty()) return explicit
+            if (AgendaWidget.isTrip(e)) return "travel"
+            return patterns.entries.firstOrNull { it.value.containsMatchIn(e.title+" "+e.desc) }?.key ?: "other"
+        }
         fun quiet(ctx: Context) = JSONObject(CalendarReader.prefs(ctx).getString("alerts","{}")!!).optBoolean("quiet") &&
             ZonedDateTime.now().hour !in 7..21
 
@@ -73,6 +87,7 @@ class RoutineJob : JobService() {
                 post(170,"Hoje · ${items.size} compromisso(s)",items.take(5).joinToString("\n") { Fmt.date(it)+" · "+it.title }.ifEmpty { "Dia livre" })
                 edit.putString("lastDaily",day.toString())
             }
+            val styles=JSONObject(p.getString("styles","{}")!!)
             val old = JSONObject(p.getString("snapshot","{}")!!)
             val snapshot = JSONObject()
             val sent = p.getStringSet("sent",emptySet()).orEmpty()
@@ -90,10 +105,9 @@ class RoutineJob : JobService() {
                 val occurrence = "$key:${e.begin}"
                 if (occurrence in sent) { keep.add(occurrence); continue }
                 if (silent || e.allDay || e.begin<=ms || e.begin-ms>settings.optInt("lead",60)*60000L) continue
-                val text = e.title+" "+e.desc
-                if (settings.optBoolean("all") || settings.optBoolean("travel") && AgendaWidget.isTrip(e) ||
-                    settings.optBoolean("work") && work.containsMatchIn(text) || settings.optBoolean("health") && health.containsMatchIn(text)) {
-                    post(80000+(occurrence.hashCode() and 0xffff),"Começa às "+Fmt.hm(e.begin),e.title,e)
+                val style=styles.optJSONObject(key)
+                if (settings.optBoolean("all") || settings.optBoolean(category(e,style))) {
+                    post(80000+(occurrence.hashCode() and 0xffff),"Começa às "+Fmt.hm(e.begin),style?.optString("name").orEmpty().ifBlank { e.title },e)
                     keep.add(occurrence)
                 }
             }

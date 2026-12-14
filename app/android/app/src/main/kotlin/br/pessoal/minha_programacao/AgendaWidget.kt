@@ -70,6 +70,7 @@ class AgendaWidget : AppWidgetProvider() {
             val v = RemoteViews(ctx.packageName, R.layout.agenda_widget)
             val accent = prefs.optLong("accent", 0xffd8b25c).toInt()
             v.setTextColor(R.id.today, accent)
+            if (!prefs.has("background")) v.setInt(R.id.root,"setBackgroundResource",R.drawable.widget_bg)
             if (prefs.has("background")) {
                 val alpha = prefs.optInt("opacity", 90) * 255 / 100
                 v.setInt(R.id.root, "setBackgroundColor", (alpha shl 24) or (prefs.optInt("background") and 0xffffff))
@@ -112,7 +113,12 @@ class AgendaWidget : AppWidgetProvider() {
             }
 
             val active = loaded.filter { it.activeOrFuture(today,now) }
-            val travel = active.filter { isTrip(it) }
+            val styles = org.json.JSONObject(CalendarReader.prefs(ctx).getString("styles","{}")!!)
+            fun style(e: Ev) = styles.optJSONObject("${e.calendarId}:${e.eventId}")
+            val travel = active.filter {
+                val category = style(it)?.optString("category").orEmpty()
+                if (category.isEmpty()) isTrip(it) else category=="travel"
+            }
             val evs = when (mode) {
                 "week" -> active.filter { it.startDate <= today.plusDays(7L-today.dayOfWeek.value) }
                 "month" -> active.filter { it.startDate < today.withDayOfMonth(1).plusMonths(1) }
@@ -154,6 +160,7 @@ class AgendaWidget : AppWidgetProvider() {
                 return v
             }
             if (mode == "free") {
+                v.setViewVisibility(R.id.empty, View.GONE)
                 val days = (0L..29L).map { today.plusDays(it) }.filter { d -> loaded.none { it.startDate <= d && it.lastDate >= d } }
                 if (days.isEmpty()) { message("Nenhum dia livre"); return v }
                 v.setViewVisibility(R.id.empty,View.GONE)
@@ -177,8 +184,8 @@ class AgendaWidget : AppWidgetProvider() {
                 v.setViewVisibility(r[0], View.VISIBLE)
                 v.setInt(r[1], "setColorFilter", if(prefs.optBoolean("private")) accent else Palette.forEvent(e))
                 v.setTextColor(r[4], accent)
-                v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else e.title)
-                v.setTextViewText(r[3], (if (mode=="count" && !e.allDay && e.begin>now && e.startDate==today) "Em cerca de ${(e.begin-now+59999)/60000} min" else Fmt.date(e)) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && e.location.isNotBlank()) " · ${e.location}" else "")
+                v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else style(e)?.optString("name").orEmpty().ifBlank { e.title })
+                v.setTextViewText(r[3], (if (mode=="count" && !e.allDay && e.begin>now && e.startDate==today) "Em cerca de ${(e.begin-now+59999)/60000} min" else Fmt.date(e)) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && style(e)?.optBoolean("hide")!=true && e.location.isNotBlank()) " · ${e.location}" else "")
                 val label = when {
                     mode=="count" && e.startDate>today -> "${java.time.temporal.ChronoUnit.DAYS.between(today,e.startDate)} d"
                     mode=="count" && !e.allDay && e.begin>now -> Fmt.hm(e.begin)

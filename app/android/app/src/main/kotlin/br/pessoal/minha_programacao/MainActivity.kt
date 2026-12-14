@@ -101,7 +101,9 @@ class MainActivity : FlutterActivity() {
                     }
                     "setHidden" -> {
                         val ids = (call.argument<List<Any>>("ids") ?: emptyList()).map { it.toString() }.toSet()
-                        CalendarReader.prefs(this).edit().putStringSet("hidden", ids).apply()
+                        val update = CalendarReader.prefs(this).edit().putStringSet("hidden", ids)
+                        call.argument<String>("styles")?.let { update.putString("styles",it) }
+                        update.apply()
                         background(result) { AgendaWidget.updateAll(this); true }
                     }
 
@@ -175,11 +177,6 @@ class MainActivity : FlutterActivity() {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                         result.success(true)
                     }
-                    "forecast" -> {
-                        val query = Uri.encode("previsão do tempo " + call.argument<String>("place"))
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query")))
-                        result.success(true)
-                    }
                     "pickPhoto" -> {
                         pickResult = result
                         val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
@@ -194,31 +191,24 @@ class MainActivity : FlutterActivity() {
 
                     // --- compartilhar imagem ---
                     "shareImage" -> {
-                        val bytes = call.argument<ByteArray>("png")!!
-                        val dir = File(cacheDir, "share").apply { mkdirs() }
                         val pdf = call.argument<Boolean>("pdf") == true
-                        val f = File(dir, if (pdf) "programacao.pdf" else "programacao.png")
-                        if (!pdf) f.writeBytes(bytes) else {
-                            val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                        val rows = call.argument<List<String>>("rows")
+                        val bytes = call.argument<ByteArray>("png")
+                        Thread {
                             try {
-                                val doc = android.graphics.pdf.PdfDocument()
-                                try {
-                                    val width = if (bitmap.width > bitmap.height) 842 else 595
-                                    val height = maxOf(1, bitmap.height * width / bitmap.width)
-                                    val page = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(width,height,1).create())
-                                    page.canvas.drawBitmap(bitmap,null,android.graphics.Rect(0,0,width,height),android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-                                    doc.finishPage(page)
-                                    f.outputStream().use { doc.writeTo(it) }
-                                } finally { doc.close() }
-                            } finally { bitmap.recycle() }
-                        }
-                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
-                        val send = Intent(Intent.ACTION_SEND).setType(if (pdf) "application/pdf" else "image/png")
-                            .putExtra(Intent.EXTRA_STREAM, uri)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        send.clipData = ClipData.newRawUri("", uri)
-                        startActivity(Intent.createChooser(send, "Compartilhar programação"))
-                        result.success(true)
+                                val file = AgendaExport.write(File(cacheDir,"share"),bytes,pdf,rows)
+                                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider",file)
+                                val send = Intent(Intent.ACTION_SEND).setType(if (pdf) "application/pdf" else "image/png")
+                                    .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                send.clipData=ClipData.newRawUri("",uri)
+                                runOnUiThread {
+                                    try {
+                                        startActivity(Intent.createChooser(send,"Compartilhar programação"))
+                                        result.success(true)
+                                    } catch (_: Exception) { result.error("share","Falha ao compartilhar",null) }
+                                }
+                            } catch (_: Exception) { runOnUiThread { result.error("share","Falha ao exportar",null) } }
+                        }.start()
                     }
                     // --- atualizações (GitHub) ---
                     "appInfo" -> result.success(mapOf("version" to Updater.versionName(this), "abi" to Updater.abi()))

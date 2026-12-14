@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'week.dart';
 import 'planning.dart';
 import 'preferences_ui.dart';
@@ -5,7 +6,6 @@ import 'event_tools.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'model.dart';
 import 'widgets.dart';
@@ -15,13 +15,20 @@ import 'look.dart';
 import 'customize.dart';
 
 import 'routine.dart';
+import 'overview.dart';
+import 'weather.dart';
 part 'changes.dart';
 part 'studio.dart';
+part 'batch_editor.dart';
+part 'trip_details.dart';
+part 'week_planner.dart';
+part 'alert_settings.dart';
 
 const _ch = MethodChannel('agenda/calendar');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(()async*{for(final name in ['inter','dmserifdisplay','caveat']){yield LicenseEntryWithLineBreaks([name],await rootBundle.loadString('assets/fonts/$name-OFL.txt'));}});
   runApp(const AgendaApp());
 }
 
@@ -51,8 +58,12 @@ class AgendaApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: scheme, useMaterial3: true,
-            fontFamily: GoogleFonts.inter().fontFamily,
+            fontFamily: 'Inter',
             scaffoldBackgroundColor: th.bg[1],
+            appBarTheme:AppBarTheme(backgroundColor:th.bg[1],foregroundColor:fg,centerTitle:false,scrolledUnderElevation:0,titleTextStyle:serif(25)),
+            inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:fg.withValues(alpha:.055),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:gold,width:1.5))),
+            snackBarTheme:SnackBarThemeData(behavior:SnackBarBehavior.floating,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+            bottomSheetTheme:BottomSheetThemeData(backgroundColor:th.sheet,showDragHandle:true),
           ),
           home: const Home(),
         );
@@ -250,7 +261,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
 
     // Os avisos podem falhar mesmo quando a agenda foi lida corretamente.
-    _ch.invokeMethod('setHidden', {'ids': hidden.map((e) => '$e').toList()}).catchError((_) => null);
+    _syncAppearance();
     try {
       final w = await _ch.invokeMapMethod<String, dynamic>('weeklyStatus');
       if (!current()) return;
@@ -298,7 +309,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   void _focusDay(DateTime d, List<CalEvent> inRange) {
     final hits = inRange.where((e) => e.covers(d)).toList();
-    if (hits.isEmpty) return;
+    if(hits.isEmpty){if(!demo)_edit(date:d);return;}
     if (hits.length == 1) return _cardOptions(hits.first);
     showModalBottomSheet(context: context, showDragHandle: true, builder: (ctx) =>
       SafeArea(child: ListView(shrinkWrap: true, children: [
@@ -445,6 +456,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  void _syncAppearance(){
+    _ch.invokeMethod('setHidden', {'ids':hidden.map((e)=>'$e').toList(),'styles':jsonEncode({for(final pair in styles.entries)pair.key:{'category':pair.value.category??'', 'hide':pair.value.hideLocation,'name':pair.value.alias}})}).catchError((_){_toast('Não foi possível atualizar os widgets.');return null;});
+  }
   Future<void> _style(CalEvent e) async {
     final result = await chooseStyle(context, e, styles[e.styleKey] ?? const EventStyle(),()async{
       await prefs?.setString('customCategories',jsonEncode(customCategories));
@@ -454,7 +468,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (result.isDefault) updated.remove(e.styleKey);
     try {
       if (await prefs?.setString('eventStyles', jsonEncode(updated)) != true) throw StateError('storage');
-      if (mounted) setState(() => styles = updated);
+      if (mounted) {setState(() => styles = updated);_syncAppearance();}
       _toast(result.isDefault ? 'Padrão restaurado.' : 'Cartão personalizado.');
     } catch (_) {
       _toast('Não consegui salvar o cartão. Tente de novo.');
@@ -583,6 +597,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     setState(() => newIds = {});
   }
 
+  Widget _emptyAgenda()=>Padding(padding:const EdgeInsets.only(bottom:16),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Icon(Icons.event_available_outlined,color:gold,size:30),const SizedBox(height:10),
+   Text('Nenhum compromisso à frente',style:serif(23)),const SizedBox(height:6),
+   Text('As agendas visíveis estão livres no período carregado.',style:TextStyle(color:fgSoft)),
+   Wrap(spacing:8,children:[FilledButton.icon(onPressed:_newEvent,icon:const Icon(Icons.add),label:const Text('Criar compromisso')),TextButton(onPressed:_menu,child:const Text('Escolher agendas'))])
+  ])));
   Widget _shortcuts() {
     Widget btn(IconData icon, String text, VoidCallback onTap) => Expanded(
           child: Material(
@@ -727,11 +747,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final now=demo?anchor:DateTime.now();
     final next = nextEvent(evs,now);
     final upcoming=evs.where((e)=>e.activeAtOrAfter(now)).toList();
-    final conflicts=<CalEvent>{};
-    for(int i=0;i+1<upcoming.length;i++){
-      final e=upcoming[i];
-      if(e.end.isAfter(upcoming[i+1].start)){conflicts.add(e);conflicts.add(upcoming[i+1]);}
-    }
+    final conflicts=conflictingEvents(upcoming);
     void share() => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.');
     final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
@@ -764,10 +780,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       Text('${dsem[anchor.weekday - 1].toUpperCase()}  ·  ${anchor.day} DE ${meses[anchor.month - 1].toUpperCase()}',
                           style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                       const SizedBox(height: 5),
-                      Text(look.title, style: serif(29)),
+                      Text(look.title, style: serif(28),maxLines:2,overflow:TextOverflow.ellipsis),
                     ])),
-                    IconButton(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
-                    IconButton(tooltip: 'Buscar compromissos', onPressed: _search, icon: Icon(Icons.search, color: fg)),
+                    IconButton.filledTonal(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
+                    IconButton.filledTonal(tooltip: 'Buscar compromissos', onPressed: _search, icon: Icon(Icons.search, color: fg)),
                   ])
                 else
                   Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1),
@@ -776,8 +792,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (demo) _demoBar(),
                 if (upd != null) _updateCard(),
                 if (tab == 0) ...[
+                  if(!demo&&next==null&&covered&&!syncFailed)_emptyAgenda(),
                   if(noGoogle)_noGoogleTip(),
-                  if(!demo&&!homeOrder.contains('links'))_tools(),
+
                   for(final section in homeOrder)
                     switch(section){
                       'next' when next!=null&&look.showHero=>Padding(padding:const EdgeInsets.only(bottom:18),child:HeroCard(e:next,onTap:()=>_cardOptions(next),reference:anchor)),
@@ -785,17 +802,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       'links'=>Column(children:[if(!demo)_tools(),_shortcuts()]),
                       'new' when !demo&&newIds.isNotEmpty=>_newCard(evs),
                       'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite).toList()),
-                      'conflicts'=>_group('Horários sobrepostos',conflicts.toList()),
+                      'conflicts'=>_group('Horários sobrepostos',conflicts),
                       'trips'=>_group('Próximas viagens',upcoming.where((e)=>e.type.key=='travel').toList()),
                       'tips' when !demo&&lastSync!=null=>_currentTip()??const SizedBox.shrink(),
                       _=>const SizedBox.shrink(),
                     },
                   TextButton.icon(onPressed:_layout,icon:const Icon(Icons.dashboard_customize_outlined),label:const Text('Editar início')),
                 ],
+                if (tab == 1 && !demo && !covered && syncFailed) const Text('Não foi possível carregar o período. Tente atualizar a agenda.'),
                 if (covered && tab == 1) ...[
                   if(!demo)_tools(),
+                  if(!demo)Padding(padding:const EdgeInsets.only(bottom:12),child:Wrap(spacing:6,children:[for(final v in ['Completa','Mês','Lista'])ChoiceChip(label:Text(v),selected:v==view,onSelected:(_){view=v;_persist();})])),
                   if(view!='Lista')...[
-                  if(!demo&&drag) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Segure um dia com evento e arraste para mudar a data.')),
+                  if(!demo&&drag) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Toque num dia livre para criar. Segure e arraste para remarcar.')),
                   GestureDetector(
                     onHorizontalDragEnd: !swipe?null:(d) {
                       final v = d.primaryVelocity ?? 0;
@@ -894,7 +913,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 12, 20, 30), children: [
               Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: fgFaint, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 14),
-              const Text('Menu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              const Text('Ajustes', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
               ListTile(title:const Text('Eventos por lista no Início'),subtitle:const Text('Favoritos, conflitos e viagens'),trailing:DropdownButton<int>(value:groupSize,items:[for(final n in [1,2,4,8]) DropdownMenuItem(value:n,child:Text('$n'))],onChanged:(n){setState(()=>groupSize=n!);setSheet((){});prefs?.setInt('groupSize',groupSize);})),
               ListTile(leading:Icon(Icons.dashboard_customize_outlined,color:gold),title:const Text('Editar início'),onTap:(){Navigator.pop(ctx);_layout();}),
               if(!demo)ListTile(leading:Icon(Icons.widgets,color:gold),title:const Text('Editar widgets'),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_pinWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
@@ -922,7 +941,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       final id = (c['id'] as num).toInt();
                       setState(() => v == true ? hidden.remove(id) : hidden.add(id));
                       prefs?.setStringList('hidden', hidden.map((e) => '$e').toList());
-                      _ch.invokeMethod('setHidden', {'ids': hidden.map((e) => '$e').toList()}).catchError((_) => null);
+                      _syncAppearance();
                       setSheet(() {});
                     },
                   ),

@@ -195,6 +195,7 @@ class _EventFormState extends State<EventForm> {
     super.dispose();
   }
 
+  (DateTime, DateTime)? timed;
   Future<void> pick(bool begin, bool clock) async {
     final old = begin
         ? from
@@ -252,7 +253,9 @@ class _EventFormState extends State<EventForm> {
 
   @override
   Widget build(BuildContext context) {
-    final clashes = overlapping(widget.events, from, to, except: widget.except);
+    final clashes = to.isAfter(from)
+        ? overlapping(widget.events, from, to, except: widget.except)
+        : <CalEvent>[];
     final valid = title.text.trim().isNotEmpty && to.isAfter(from);
     return Scaffold(
       appBar: AppBar(
@@ -321,14 +324,27 @@ class _EventFormState extends State<EventForm> {
               value: full,
               onChanged: (v) => setState(() {
                 if (v) {
+                  timed = (from, to);
                   to = plusDays(
                     dayOnly(to.subtract(const Duration(milliseconds: 1))),
                     1,
                   );
                   from = dayOnly(from);
                 } else {
-                  from = DateTime(from.year, from.month, from.day, 9);
-                  to = plusDays(to, -1).add(const Duration(hours: 10));
+                  final previous = timed;
+                  if (previous != null &&
+                      sameDay(previous.$1, from) &&
+                      sameDay(
+                        previous.$2.subtract(const Duration(milliseconds: 1)),
+                        plusDays(to, -1),
+                      )) {
+                    from = previous.$1;
+                    to = previous.$2;
+                  } else {
+                    from = DateTime(from.year, from.month, from.day, 9);
+                    final last = plusDays(to, -1);
+                    to = DateTime(last.year, last.month, last.day, 10);
+                  }
                 }
                 full = v;
               }),
@@ -379,9 +395,12 @@ class _EventFormState extends State<EventForm> {
                       TextButton(
                         onPressed: () => setState(() {
                           final duration = to.difference(from);
-                          from = clashes
-                              .map((e) => e.end)
-                              .reduce((a, b) => a.isAfter(b) ? a : b);
+                          from = afterConflicts(
+                            widget.events,
+                            from,
+                            duration,
+                            except: widget.except,
+                          );
                           to = from.add(duration);
                         }),
                         child: const Text('Mover para depois do conflito'),
@@ -442,4 +461,21 @@ class _EventFormState extends State<EventForm> {
       ),
     );
   }
+}
+
+DateTime afterConflicts(
+  List<CalEvent> events,
+  DateTime start,
+  Duration length, {
+  String? except,
+}) {
+  var candidate = start;
+  for (final e in events.toList()..sort((a, b) => a.start.compareTo(b.start))) {
+    if (e.id != except &&
+        e.start.isBefore(candidate.add(length)) &&
+        e.end.isAfter(candidate)) {
+      candidate = e.end;
+    }
+  }
+  return candidate;
 }

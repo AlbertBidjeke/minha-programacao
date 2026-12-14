@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'look.dart';
+import 'planning.dart';
 import 'model.dart';
 import 'widgets.dart';
 
@@ -72,24 +73,26 @@ class _SharePageState extends State<SharePage> {
             ),
             children: [
               Text('Editar imagem', style: serif(24)),
-              TextFormField(
-                initialValue: heading,
-                decoration: InputDecoration(
-                  labelText: 'Título da imagem',
-                  hintText: look.title,
+              if (!privacy) ...[
+                TextFormField(
+                  initialValue: heading,
+                  decoration: InputDecoration(
+                    labelText: 'Título da imagem',
+                    hintText: look.title,
+                  ),
+                  maxLength: 48,
+                  onChanged: (v) => heading = v,
                 ),
-                maxLength: 48,
-                onChanged: (v) => heading = v,
-              ),
-              TextFormField(
-                initialValue: caption,
-                decoration: const InputDecoration(labelText: 'Frase móvel'),
-                maxLength: 64,
-                onChanged: (v) => caption = v,
-              ),
-              const Text(
-                'Arraste a frase ou a foto sobre a prévia para escolher a posição.',
-              ),
+                TextFormField(
+                  initialValue: caption,
+                  decoration: const InputDecoration(labelText: 'Frase móvel'),
+                  maxLength: 64,
+                  onChanged: (v) => caption = v,
+                ),
+                const Text(
+                  'Arraste a frase ou a foto sobre a prévia para escolher a posição.',
+                ),
+              ],
               if (!privacy)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -147,7 +150,7 @@ class _SharePageState extends State<SharePage> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Só disponibilidade'),
                 subtitle: const Text(
-                  'Oculta nomes, locais, fotos e categorias dos eventos.',
+                  'Oculta dados dos eventos, fotos, título e frases pessoais. Mantém os horários.',
                 ),
                 value: privacy,
                 onChanged: (v) => refresh(() => privacy = v),
@@ -214,6 +217,77 @@ class _SharePageState extends State<SharePage> {
           ),
         ),
       );
+
+  Future<void> _pdf(List<CalEvent> selected) async {
+    final rows = pdfRows(selected, privacy);
+    final format = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('PDF da imagem'),
+              subtitle: const Text('Uma página igual à prévia.'),
+              onTap: () => Navigator.pop(c, 'image'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.format_list_bulleted),
+              title: const Text('PDF em lista'),
+              subtitle: Text(
+                '${rows.length} compromissos · Texto em páginas A4',
+              ),
+              enabled: rows.isNotEmpty,
+              onTap: () => Navigator.pop(c, 'list'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || format == null) return;
+    if (format == 'image') return _share(pdf: true);
+    final confirmed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (c) => Scaffold(
+          appBar: AppBar(title: const Text('Revisar PDF')),
+          body: ListView.separated(
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => const Divider(),
+            itemBuilder: (_, i) => ListTile(title: Text(rows[i])),
+          ),
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.pop(c, true),
+                icon: const Icon(Icons.share),
+                label: const Text('Compartilhar lista'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => busy = true);
+    try {
+      await widget.channel.invokeMethod('shareImage', {
+        'pdf': true,
+        'rows': rows,
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível exportar o PDF.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   Future<void> _share({bool pdf = false}) async {
     setState(() => busy = true);
@@ -312,7 +386,7 @@ class _SharePageState extends State<SharePage> {
           IconButton(
             tooltip: 'Compartilhar PDF',
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: busy ? null : () => _share(pdf: true),
+            onPressed: busy ? null : () => _pdf(inRange),
           ),
           IconButton(
             tooltip: 'Editar imagem',
@@ -368,7 +442,7 @@ class _SharePageState extends State<SharePage> {
                             background: background,
                             privacy: privacy,
                           ),
-                          if (caption.trim().isNotEmpty)
+                          if (!privacy && caption.trim().isNotEmpty)
                             _layer(
                               notePosition,
                               (p) => notePosition = p,
@@ -499,8 +573,15 @@ class Poster extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(heading.trim().isEmpty ? look.title : heading, style: serif(big)),
-        if (look.subtitle.trim().isNotEmpty) ...[
+        Text(
+          privacy
+              ? 'Disponibilidade'
+              : heading.trim().isEmpty
+              ? look.title
+              : heading,
+          style: serif(big),
+        ),
+        if (!privacy && look.subtitle.trim().isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(look.subtitle, style: serif(big * .48)),
         ],
@@ -526,7 +607,8 @@ class Poster extends StatelessWidget {
     );
   }
 
-  bool get _phrase => look.showPhrases && look.tagline.trim().isNotEmpty;
+  bool get _phrase =>
+      !privacy && look.showPhrases && look.tagline.trim().isNotEmpty;
 
   Widget _months() {
     final m2 = DateTime(start.year, start.month + 1);
@@ -721,3 +803,14 @@ class Poster extends StatelessWidget {
     );
   }
 }
+
+List<String> pdfRows(List<CalEvent> items, bool privacy) => [
+  for (final e in items)
+    [
+      e.allDay
+          ? '${dateBR(e.startDay)}${e.days > 1 ? " a ${dateBR(e.lastDay)}" : ""} · Dia inteiro'
+          : '${dateBR(e.start)} · ${hm(e.start)} – ${sameDay(e.start, e.end) ? "" : "${dateBR(e.end)} "}${hm(e.end)}',
+      privacy ? 'Ocupado' : e.title,
+      if (!privacy && e.location.trim().isNotEmpty) e.location,
+    ].join('\n'),
+];
