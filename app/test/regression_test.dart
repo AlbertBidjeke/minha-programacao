@@ -1,0 +1,182 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:minha_programacao/main.dart';
+import 'package:minha_programacao/model.dart';
+import 'package:minha_programacao/widgets.dart';
+import 'package:minha_programacao/update.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Map ev(
+  DateTime start, {
+  int id = 1,
+  DateTime? end,
+  bool allDay = false,
+  String title = 'Reunião',
+}) => {
+  'calendarId': 1,
+  'eventId': id,
+  'title': title,
+  'begin': start.millisecondsSinceEpoch,
+  'end': (end ?? start.add(const Duration(hours: 1))).millisecondsSinceEpoch,
+  'allDay': allDay,
+};
+const ch = MethodChannel('agenda/calendar');
+final now = DateTime.now();
+final month = DateTime(now.year, now.month);
+List<MethodCall> calls = [];
+Future<void> start(
+  WidgetTester tester, {
+  List<Map> events = const [],
+  List<int> ids = const [],
+  bool update = false,
+  double h = 1300,
+  String abi = 'arm64-v8a',
+}) async {
+  GoogleFonts.config.allowRuntimeFetching = false;
+  final orig = FlutterError.onError;
+  FlutterError.onError = (d) {
+    if (!d.exceptionAsString().contains('google_fonts')) orig?.call(d);
+  };
+  SharedPreferences.setMockInitialValues({
+    'tipWidget': true,
+    'tipWeekly': true,
+    'tipNew': true,
+    'months': 2,
+  });
+  tester.view.physicalSize = Size(360, h);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  calls.clear();
+  final messenger = tester.binding.defaultBinaryMessenger;
+  addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+  messenger.setMockMethodCallHandler(ch, (c) async {
+    calls.add(c);
+    switch (c.method) {
+      case 'appInfo':
+        return {'version': '1.4.0', 'abi': abi};
+      case 'checkUpdate':
+        return update
+            ? {
+                'tag': 'v1.4.1',
+                'notes': 'Teste',
+                'assets': [
+                  {
+                    'name': 'Programacao-arm64.apk',
+                    'url': 'https://example.org/arm64',
+                    'size': 18000000,
+                  },
+                  {
+                    'name': 'Programacao-armv7.apk',
+                    'url': 'https://example.org/armv7',
+                    'size': 16000000,
+                  },
+                ],
+              }
+            : null;
+      case 'downloadUpdate':
+        return 'fake.apk';
+      case 'installUpdate':
+        return 'needPermission';
+      case 'openInstallPermission':
+        return true;
+      case 'status':
+        return 'granted';
+      case 'calendars':
+        return [
+          {'id': 1, 'visible': true, 'google': true, 'color': 0},
+        ];
+      case 'events':
+        return events;
+      case 'weeklyStatus':
+        return {'enabled': true, 'notif': true};
+      case 'newEvents':
+        return {'notify': true, 'ids': ids};
+    }
+    return null;
+  });
+  await tester.pumpWidget(const MaterialApp(home: Home()));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('resumo de janeiro recorta folga de 30/12 a 03/01', () {
+    final item = CalEvent.fromMap(
+      ev(
+        DateTime.utc(2026, 12, 30),
+        end: DateTime.utc(2027, 1, 4),
+        title: 'Folga',
+        allDay: true,
+      ),
+    );
+    final p = periodData([item], DateTime(2027, 1, 1), 1);
+    expect(p.byDay.length, 3);
+  });
+  testWidgets('Voltar fecha a permissão de instalar sem abrir configurações', (
+    t,
+  ) async {
+    await start(t, update: true);
+    await t.tap(find.text('Atualizar agora'));
+    await t.pumpAndSettle();
+    expect(find.text('Só falta uma permissão'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(calls.where((c) => c.method == 'openInstallPermission'), isEmpty);
+  });
+  testWidgets('ao tocar no próximo compromisso abre a ficha', (t) async {
+    await start(t, h: 640, events: [ev(now.add(const Duration(minutes: 30)))]);
+    await t.tap(find.byType(HeroCard));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('Abrir no Google Agenda'), findsOneWidget);
+  });
+  testWidgets('ao avançar 13 meses consulta o período novo', (t) async {
+    await start(t, h: 2200);
+    for (int i = 0; i < 13; i++) {
+      await t.tap(find.bySemanticsLabel('Próximo mês'));
+      await t.pumpAndSettle();
+    }
+    final last = calls.lastWhere((c) => c.method == 'events');
+    final end = DateTime.fromMillisecondsSinceEpoch(last.arguments['to']);
+    final header = t.widget<Header>(find.byType(Header));
+    expect(end.isAfter(header.start), true);
+  });
+  testWidgets('série nova deve indicar próxima ocorrência e não a passada', (
+    t,
+  ) async {
+    final past = DateTime(now.year, now.month - 1, 3, 10);
+    final future = DateTime(now.year, now.month + 1, 3, 10);
+    await start(t, events: [ev(past), ev(future)], ids: [1]);
+    final card = t
+        .widgetList<Text>(find.byType(Text))
+        .map((e) => e.data)
+        .whereType<String>()
+        .where((e) => e.contains('Reunião ·'))
+        .first;
+    expect(card, contains('${pad(future.day)}/${pad(future.month)}'));
+  });
+  testWidgets('processador sem versão disponível não deve receber outro APK', (
+    t,
+  ) async {
+    await start(t, update: true, abi: 'x86_64');
+    await expectLater(Updater(ch).check(), throwsUnsupportedError);
+  });
+
+  testWidgets(
+    'quando volta sem conceder permissão, pode cancelar a atualização',
+    (t) async {
+      await start(t, update: true);
+      await t.tap(find.text('Atualizar agora'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Continuar'));
+      await t.pumpAndSettle();
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(calls.where((c) => c.method == 'openInstallPermission').length, 1);
+    },
+  );
+}

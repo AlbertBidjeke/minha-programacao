@@ -69,9 +69,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool syncing = false, syncFailed = false, notificationsBlocked = false;
   int refreshId = 0;
 
-  String? flashId;
+  DateTime? rangeStart, rangeEnd;
+  bool get covered => demo || (rangeStart != null && !start.isBefore(rangeStart!) &&
+      !DateTime(start.year, start.month + 2).isAfter(rangeEnd!));
   final scroll = ScrollController();
-  final cardKeys = <String, GlobalKey>{};
+
   Map<String, String> photos = {};
   bool weekly = false;
   Set<int> newIds = {};
@@ -80,6 +82,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   UpdateInfo? upd;
   String updState = 'idle'; // idle | downloading | permission
   String? updPath;
+  bool returningFromSettings = false;
 
   @override
   void initState() {
@@ -106,8 +109,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
       _check();
-      if (updState == 'permission' && updPath != null) {
-        _installUpdate();
+      if (returningFromSettings && updPath != null) {
+        returningFromSettings = false;
+        _installUpdate(resumed: true);
       } else {
         _autoCheckUpdate();
       }
@@ -145,7 +149,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (p != 'granted') {
           all = [];
           calendars = [];
-          lastSync = null;
+          lastSync = rangeStart = rangeEnd = null;
           newIds = {};
         }
       });
@@ -153,14 +157,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final t = today();
       final cals = await _ch.invokeListMethod<Map>('calendars');
       if (!current()) return;
-      final evs = await _ch.invokeListMethod<Map>('events', {
-        'from': DateTime(t.year, t.month - 6).millisecondsSinceEpoch,
-        'to': DateTime(t.year, t.month + 13).millisecondsSinceEpoch,
-      });
+      final from = DateTime(t.year, t.month - 6);
+      final to = DateTime(t.year, t.month + 13);
+      final focus = start;
+      final end = DateTime(focus.year, focus.month + 2);
+      Future<List<Map>> read(DateTime a, DateTime b) async =>
+          await _ch.invokeListMethod<Map>('events', {
+            'from': a.millisecondsSinceEpoch, 'to': b.millisecondsSinceEpoch,
+          }) ?? (throw StateError('Agenda indisponível'));
+      final rows = [...await read(from, to)];
       if (!current()) return;
-      if (cals == null || evs == null) throw StateError('Agenda indisponível');
-      final loaded = colorize(evs.map(CalEvent.fromMap).toList());
+      if (!demo && (focus.isBefore(from) || end.isAfter(to))) {
+        rows.addAll(await read(focus, end));
+      }
+      if (!current()) return;
+      if (cals == null) throw StateError('Agenda indisponível');
+      final loaded = colorize({for (final e in rows.map(CalEvent.fromMap)) e.id: e}.values.toList());
       setState(() {
+        rangeStart = focus.isBefore(from) || end.isAfter(to) ? focus : from;
+        rangeEnd = rangeStart == focus && (focus.isBefore(from) || end.isAfter(to)) ? end : to;
         calendars = cals;
         all = loaded;
         lastSync = DateTime.now();
@@ -217,16 +232,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
   List<CalEvent>? demoCache;
 
-  void _shift(int n) => setState(() => start = DateTime(start.year, start.month + n));
-  void _goToday() { final t = today(); setState(() => start = DateTime(t.year, t.month)); }
+  void _navigate(DateTime month) {
+    setState(() => start = month);
+    if (!demo && (!covered || syncing)) _check();
+  }
+
+  void _shift(int n) => _navigate(DateTime(start.year, start.month + n));
+  void _goToday() => _navigate(DateTime(today().year, today().month));
 
   void _focusDay(DateTime d, List<CalEvent> inRange) {
-    final hit = inRange.where((e) => e.covers(d)).toList();
-    if (hit.isEmpty) return;
-    final ctx = cardKeys[hit.first.id]?.currentContext;
-    if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), alignment: .3, curve: Curves.easeOut);
-    setState(() => flashId = hit.first.id);
-    Timer(const Duration(milliseconds: 1400), () { if (mounted) setState(() => flashId = null); });
+    final hits = inRange.where((e) => e.covers(d)).toList();
+    if (hits.isEmpty) return;
+    if (hits.length == 1) return _cardOptions(hits.first);
+    showModalBottomSheet(context: context, showDragHandle: true, builder: (ctx) =>
+      SafeArea(child: ListView(shrinkWrap: true, children: [
+        for (final e in hits) ListTile(
+          leading: Icon(e.type.icon, color: e.color),
+          title: Text(e.title), subtitle: Text(e.dateLabel().$2),
+          onTap: () { Navigator.pop(ctx); _cardOptions(e); },
+        ),
+      ])));
   }
 
   void _open(CalEvent e) {
@@ -256,6 +281,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       setState(() => upd = u);
       if (u == null) _toast('Você já está com a versão mais nova (${updater.version}). ✅');
       if (u != null) scroll.animateTo(0, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+    } on UnsupportedError {
+      _toast('Esta atualização ainda não está disponível para este aparelho.');
     } catch (_) {
       _toast('Não consegui verificar agora. Confira a internet e tente de novo.');
     }
@@ -273,20 +300,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _installUpdate() async {
+  Future<void> _installUpdate({bool resumed = false}) async {
     final path = updPath; if (path == null) return;
     final r = await updater.install(path).catchError((_) => 'erro');
     if (!mounted) return;
     if (r == 'installing') { setState(() => updState = 'idle'); return; }
     if (r == 'needPermission') {
       setState(() => updState = 'permission');
-      await showDialog(context: context, builder: (ctx) => AlertDialog(
+      if (resumed) return;
+      final proceed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('Só falta uma permissão'),
         content: const Text('Na próxima tela, ligue a opção "Permitir desta fonte" e depois volte para o app. '
             'A atualização continua sozinha.\n\nIsso só é pedido uma vez.', style: TextStyle(fontSize: 16, height: 1.5)),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Continuar'))],
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Agora não')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continuar')),
+        ],
       ));
-      await updater.openPermission();
+      if (proceed != true || !mounted) return;
+      try { returningFromSettings = true; await updater.openPermission(); } catch (_) { returningFromSettings = false; _toast('Abra as permissões de instalação nas configurações.'); }
       return;
     }
     setState(() => updState = 'idle');
@@ -351,16 +383,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   void _cardOptions(CalEvent e) {
     final hasPhoto = photos.containsKey(photoKey(e));
+    final (date, time) = e.dateLabel();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: th.sheet,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22)), side: BorderSide(color: goldSoft)),
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: ListView(shrinkWrap: true, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
             child: Text(e.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
           ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+              child: Text('$date · $time', style: TextStyle(color: gold))),
           if (!demo)
             ListTile(
               leading: Icon(Icons.open_in_new, color: gold),
@@ -474,7 +510,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _newCard(List<CalEvent> evs) {
-    final list = evs.where((e) => newIds.contains(e.eventId)).fold<Map<int, CalEvent>>({}, (m, e) => m..putIfAbsent(e.eventId, () => e)).values.toList();
+    final now = DateTime.now();
+    final list = evs.where((e) => newIds.contains(e.eventId) && (e.allDay ? !e.lastDay.isBefore(today()) : e.end.isAfter(now))).fold<Map<int, CalEvent>>({}, (m, e) => m..putIfAbsent(e.eventId, () => e)).values.toList();
     if (list.isEmpty) return const SizedBox.shrink();
     final n = list.length;
     return Padding(
@@ -491,10 +528,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           const SizedBox(height: 8),
           for (final e in list.take(4))
             InkWell(
-              onTap: () {
-                setState(() => start = DateTime(e.startDay.year, e.startDay.month));
-                WidgetsBinding.instance.addPostFrameCallback((_) => _focusDay(e.startDay, [e]));
-              },
+              onTap: () => _cardOptions(e),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(children: [
@@ -602,7 +636,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               padding: EdgeInsets.fromLTRB(14, 10, 14, 30 + MediaQuery.paddingOf(context).bottom),
               children: [
                 Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1), onToday: _goToday, onMenu: _menu,
-                    onShare: () => _openShare(evs)),
+                    onShare: () => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.')),
                 const SizedBox(height: 14),
                 if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (upd != null) _updateCard(),
@@ -612,13 +646,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (noGoogle) _noGoogleTip(),
                 if (!demo && lastSync != null) ?_currentTip(),
                 if (next != null && look.showHero) ...[
-                  HeroCard(e: next, onTap: () {
-                    setState(() => start = DateTime(next.startDay.year, next.startDay.month));
-                    WidgetsBinding.instance.addPostFrameCallback((_) => _focusDay(next.startDay, [next]));
-                  }),
+                  HeroCard(e: next, onTap: () => _cardOptions(next)),
                   const SizedBox(height: 14),
                 ],
-                if (demo || lastSync != null) ...[
+                if (covered) ...[
                   GestureDetector(
                     onHorizontalDragEnd: (d) {
                       final v = d.primaryVelocity ?? 0;
@@ -634,8 +665,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 14),
                   TimelinePanel(
-                    events: inRange, photos: photos, flashId: flashId, newIds: demo ? const {} : newIds,
-                    keyFor: (e) => cardKeys.putIfAbsent(e.id, () => GlobalKey()),
+                    events: inRange, photos: photos, newIds: demo ? const {} : newIds,
                     onTap: _cardOptions,
                   ),
                   if (look.showLegend) ...[
@@ -644,7 +674,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ],
                   if (look.showSummary) ...[
                     const SizedBox(height: 14),
-                    SummaryPanel(events: inRange, busyDays: byDay.length, quote: look.quote),
+                    SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
                   ],
                 ],
               ],

@@ -177,7 +177,7 @@ class Poster extends StatelessWidget {
   Widget? _extras() {
     final items = <Widget>[
       if (look.showLegend) Expanded(flex: 10, child: LegendPanel(events: events)),
-      if (look.showSummary) Expanded(flex: 13, child: SummaryPanel(events: events, busyDays: byDay.length, quote: look.quote)),
+      if (look.showSummary) Expanded(flex: 13, child: SummaryPanel(events: events, byDay: byDay, busyDays: byDay.length, quote: look.quote)),
     ];
     if (items.isEmpty) return null;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

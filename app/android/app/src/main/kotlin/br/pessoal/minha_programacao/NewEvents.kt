@@ -53,8 +53,14 @@ object NewEvents {
         val zone = ZoneId.systemDefault()
         val from = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val to = today.plusMonths(13).atStartOfDay(zone).toInstant().toEpochMilli()
-        val evs = CalendarReader.visibleEvents(ctx, from, to).filter { !it.lastDate.isBefore(today) }
-        val ids = evs.map { it.eventId.toString() }.toSet()
+        // Ocultar e reexibir uma agenda não transforma os eventos antigos em novidades.
+        val visible = CalendarReader.calendars(ctx).filter { it["visible"] == true }
+            .map { it["id"] as Long }.toSet() - CalendarReader.hidden(ctx)
+        val now = System.currentTimeMillis()
+        val upcoming = CalendarReader.events(ctx, from, to).filter { it.activeOrFuture(today, now) }
+        val evs = upcoming.filter { it.calendarId in visible }
+        val ids = upcoming.map { it.eventId.toString() }.toSet()
+        val visibleIds = evs.map { it.eventId.toString() }.toSet()
         val prefs = p(ctx)
         if (!prefs.getBoolean("knownInit", false)) {
             // primeira vez: tudo que já existe é "conhecido"
@@ -63,7 +69,7 @@ object NewEvents {
         }
         val known = prefs.getStringSet("known", emptySet()) ?: emptySet()
         val added = evs.filter { it.eventId.toString() !in known }.distinctBy { it.eventId }
-        val highlighted = (newIds(ctx) + added.map { it.eventId.toString() }).filter { it in ids }.toSet()
+        val highlighted = (newIds(ctx) + added.map { it.eventId.toString() }).filter { it in visibleIds }.toSet()
         prefs.edit().putStringSet("known", ids).putStringSet("newIds", highlighted).apply()
         return added
     }

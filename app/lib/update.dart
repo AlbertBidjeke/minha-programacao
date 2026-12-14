@@ -49,7 +49,9 @@ class Updater {
     if (assets.isEmpty) return null;
     // escolhe o APK certo para o processador do celular
     final want = abi.startsWith('arm64') ? 'arm64' : abi.startsWith('armeabi') ? 'armv7' : abi.startsWith('x86_64') ? 'x86_64' : '';
-    final pick = assets.firstWhere((a) => want.isNotEmpty && '${a['name']}'.toLowerCase().contains(want), orElse: () => assets.first);
+    final pick = assets.where((a) => want.isNotEmpty && '${a['name']}'.toLowerCase().endsWith('-$want.apk')).firstOrNull
+        ?? assets.where((a) => '${a['name']}'.toLowerCase().endsWith('-universal.apk')).firstOrNull;
+    if (pick == null) throw UnsupportedError('Sem APK para $abi');
     return UpdateInfo(tag.replaceAll(RegExp(r'^[vV]'), ''), '${r['notes'] ?? ''}'.trim(), '${pick['url']}', (pick['size'] as num?)?.toInt() ?? 0);
   }
 

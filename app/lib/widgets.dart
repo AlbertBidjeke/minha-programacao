@@ -712,8 +712,9 @@ class LegendPanel extends StatelessWidget {
 class SummaryPanel extends StatelessWidget {
   final List<CalEvent> events;
   final int busyDays;
+  final Map<String, List<CalEvent>>? byDay;
   final String quote;
-  const SummaryPanel({super.key, required this.events, required this.busyDays, required this.quote});
+  const SummaryPanel({super.key, this.byDay, required this.events, required this.busyDays, required this.quote});
   @override
   Widget build(BuildContext context) {
     final groups = <String, ({EvType t, int n, int days})>{};
@@ -758,7 +759,9 @@ class SummaryPanel extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: () {
-                      final n = g.t.countDays ? g.days : g.n;
+                      final n = g.t.countDays
+                          ? (byDay?.values.where((day) => day.any((e) => e.type.key == g.t.key)).length ?? g.days)
+                          : g.n;
                       return '$n ${n == 1 ? g.t.one : g.t.many}';
                     }(),
                   ),
@@ -871,7 +874,7 @@ class SyncBar extends StatelessWidget {
         '${sameDay(time, today()) ? '' : '${pad(time.day)}/${pad(time.month)} '}${pad(time.hour)}:${pad(time.minute)}';
     final label = busy ? 'Lendo agenda…'
         : failed ? (time == null ? 'Não foi possível ler a agenda' : 'Falha ao atualizar. Última leitura às $stamp')
-        : 'Agenda atualizada às $stamp';
+        : 'Agenda lida às $stamp';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
