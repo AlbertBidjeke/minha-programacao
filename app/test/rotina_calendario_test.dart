@@ -11,6 +11,14 @@ import 'regression_test.dart' as f;
 
 void main() {
   Future<void> tap(WidgetTester t, String name) async {
+    if (find.text(name).hitTestable().evaluate().isEmpty) {
+      await t.scrollUntilVisible(
+        find.text(name),
+        170,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await t.pumpAndSettle();
+    }
     await t.tap(find.text(name).hitTestable().first);
     await t.pumpAndSettle();
   }
@@ -21,6 +29,7 @@ void main() {
     ) async {
       await f.start(t, width: 320, h: 720, events: [f.ev(today())]);
       await tap(t, tab);
+      if (tab == 'Rotina') await tap(t, 'Mais opções');
       expect(find.byIcon(Icons.share), findsOneWidget);
       expect(find.byIcon(Icons.ios_share), findsNothing);
       await tap(t, 'Compartilhar');
@@ -82,18 +91,18 @@ void main() {
       }),
     );
     await tap(t, 'Rotina');
-    expect(find.text('Tarefas da semana · 3/4'), findsOneWidget);
-    expect(find.text('Amanhã · Dentista'), findsNWidgets(3));
+    await tap(t, dsem[plusDays(today(), 1).weekday - 1]);
+    expect(find.text('3 de 4 tarefas feitas'), findsOneWidget);
+    expect(find.textContaining('Dentista'), findsOneWidget);
     expect(
       t.getTopLeft(find.text('Levar exames')).dy,
       lessThan(t.getTopLeft(find.text('A')).dy),
     );
-    await tap(t, 'Ver todas as tarefas');
+
     expect(find.text('C'), findsOneWidget);
     await tap(t, 'Levar exames');
-    await t.pageBack();
-    await t.pumpAndSettle();
-    expect(find.text('Tarefas da semana · 4/4'), findsOneWidget);
+    expect(find.text('4 de 4 tarefas feitas'), findsOneWidget);
+    expect(find.text('Tudo feito!'), findsOneWidget);
   });
   testWidgets('Dia sem tarefas mostra só ações essenciais e a próxima viagem', (
     t,
@@ -105,7 +114,13 @@ void main() {
       events: [f.ev(plusDays(today(), 1), title: 'Voo para Recife')],
     );
     await tap(t, 'Rotina');
-    expect(find.text('Amanhã · Voo para Recife'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Viagens'),
+      140,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Viagens'), findsOneWidget);
     expect(find.text('Agendar'), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNothing);
     expect(find.text('Editar em lote'), findsNothing);

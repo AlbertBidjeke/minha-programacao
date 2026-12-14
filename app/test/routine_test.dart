@@ -237,10 +237,15 @@ void main() {
         events: [fixture.ev(fixture.now, title: 'Viagem teste')],
       );
       await tap(t, 'Rotina');
-      if (page == 'Editar em lote' || page == 'Histórico e lixeira') {
+      if (page == 'Planejar semana' ||
+          page == 'Editar em lote' ||
+          page == 'Histórico e lixeira') {
         await tap(t, 'Mais opções');
       }
-      await tap(t, page);
+      await tap(
+        t,
+        {'Agenda a dois': 'A dois', 'Minhas viagens': 'Viagens'}[page] ?? page,
+      );
       expect(find.text(page), findsOneWidget);
       expect(t.takeException(), isNull);
     });

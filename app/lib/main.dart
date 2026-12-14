@@ -779,7 +779,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Hoje'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendário'),
-          NavigationDestination(icon: Icon(Icons.layers_outlined), selectedIcon:Icon(Icons.layers),label:'Rotina'),
+          NavigationDestination(icon: Icon(Icons.checklist_rounded), selectedIcon:Icon(Icons.checklist_rounded),label:'Rotina'),
         ],
       ),
       body: Background(
@@ -795,6 +795,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               children: [
                 if (tab == 0)
                   _greetingBar(now)
+                else if(tab==2 && !demo) _routineHeader(now)
                 else
                   Header(start:start, create:demo?null:_newEvent,pickDate:_pickDate, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==2||agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
@@ -857,7 +858,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
                 if(tab==2)...[
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
-                  if(!demo)..._routineItems(evs,inRange,now,summary) else ?summary,
+                  if(!demo)..._routineItems(evs,now,summary,share) else ?summary,
                 ],
               ],
             ),

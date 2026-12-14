@@ -36,7 +36,7 @@ void main() {
     final list = [calendar(1, 'Rafa')];
     await f.start(t, calendarList: list, width: 320, h: 650);
     await touch(t, 'Rotina');
-    await touch(t, 'Agenda a dois');
+    await touch(t, 'A dois');
     expect(find.text('Compartilhar pelo computador'), findsOneWidget);
     expect(find.text('Conferir neste celular'), findsOneWidget);
     expect(find.byType(DayOptions), findsNothing);
@@ -65,7 +65,7 @@ void main() {
         ],
       );
       await touch(t, 'Rotina');
-      await touch(t, 'Agenda a dois');
+      await touch(t, 'A dois');
       expect(find.text('0 de 2 selecionadas'), findsOneWidget);
       expect(find.text('Compartilhar pelo computador'), findsNothing);
       await touch(t, 'Como integrar as agendas');
@@ -86,7 +86,7 @@ void main() {
       );
       await t.pageBack();
       await t.pumpAndSettle();
-      await touch(t, 'Agenda a dois');
+      await touch(t, 'A dois');
       expect(find.text('2 de 2 selecionadas'), findsOneWidget);
       await touch(t, 'Pat');
       expect(find.byType(DayOptions), findsNothing);

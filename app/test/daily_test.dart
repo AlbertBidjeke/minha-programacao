@@ -91,7 +91,7 @@ void main() {
       events: [f.ev(today(), title: 'Voo para Recife')],
     );
     await tap(t, 'Rotina');
-    await tap(t, 'Minhas viagens');
+    await tap(t, 'Viagens');
     await tap(t, 'Organizar');
     await tap(t, 'Fazer check-in');
     expect(find.text('Fazer check-in'), findsOneWidget);

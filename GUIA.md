@@ -17,16 +17,18 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 ## Atalhos do dia a dia
 
-- Em **Calendário** ou **Rotina**, toque em **Compartilhar** ao lado de **Novo evento**. Confira a prévia e selecione o formato antes de enviar.
+- Em **Calendário**, toque em **Compartilhar** ao lado de **Novo evento**. Na **Rotina**, ambos ficam em **Mais opções**. Confira a prévia e selecione o formato antes de enviar.
 - Em **Calendário**, toque no período entre as setas para ir a uma data. Toque em um dia ocupado para ver os compromissos ou criar outro no mesmo dia.
-- Em **Rotina**, toque na sugestão de horário para ver o dia ou em **Agendar** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. A lista de tarefas dos próximos sete dias mostra primeiro o que falta fazer, com o dia e o compromisso. Toque na caixinha para concluir. Para uma série recorrente, cada tarefa aparece uma vez.
+- Em **Rotina**, toque na sugestão de horário para ver o dia ou em **Agendar** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. Toque em um dos sete dias para consultar suas tarefas. Volte ao dia de hoje para ver a semana.
+- Em **Rotina → Adicionar tarefa**, anote uma tarefa para o dia selecionado. Se quiser, vincule a um compromisso dos próximos sete dias. Por exemplo, selecione hoje e vincule “Separar documentos” ao voo de sexta. A tarefa aparece no voo com a etiqueta **Fazer hoje**. Toque no círculo para concluir ou desfazer. Toque no título do compromisso para abrir os detalhes. As tarefas vinculadas a uma série são compartilhadas entre as ocorrências. As avulsas ficam no celular e podem ser renomeadas ou excluídas pelos três pontos.
+- O cartão mostra o progresso do dia selecionado. O relógio local muda a ilustração às 6h, 12h e 18h. Quando todas as tarefas do dia estão concluídas, aparece um troféu.
 
 ## Como usar a agenda
 
 - **Hoje** mostra os próximos sete dias e a linha do tempo do dia escolhido. O selo Agora destaca os eventos em andamento. Toque em uma faixa para editar ou em um intervalo livre para reservar até uma hora. O botão + cria um evento no dia selecionado. A busca e o compartilhamento estão no Calendário. O tema Lavanda substitui o antigo padrão. Pôr do sol continua em Aparência.
 - **Muse** abre o aplicativo externo com um toque. Se ele gravar um evento em uma agenda sincronizada e visível no Android, volte ao app para conferir. Puxe a tela para atualizar se a sincronização ainda estiver em andamento.
 - **Calendário** alterna entre dia, semana e mês. Quem usa o perfil de lista vê Lista no lugar de Mês. Na linha do tempo, arraste os pontos para mover um compromisso ou as setas para mudar a duração em passos de 15 minutos. Também é possível tocar no compromisso e usar os botões de ajuste. Confira a data e confirme. Use o editor do celular para séries e convites.
-- **Rotina → Minhas viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
+- **Rotina → Viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
 - **Rotina → Mais opções → Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
 - **Rotina → Mais opções → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Use **Enviar ao Muse** quando disponível ou **Copiar e abrir o Muse** e cole o pedido lá. Para simplesmente abrir o Muse, use o botão de Hoje.
 
@@ -62,7 +64,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 |---|---|
 | 17 | Confira os conflitos em Hoje e durante a edição. A verificação usa os eventos carregados e visíveis. |
 | 18 | Resumo → Encontrar uma pausa filtra dias livres e finais de semana no período. |
-| 19 | Rotina → Planejar semana mostra as opções em intervalos de 15 minutos. Expanda o dia e escolha um horário para revisar. |
+| 19 | Rotina → Mais opções → Planejar semana mostra as opções em intervalos de 15 minutos. Expanda o dia e escolha um horário para revisar. |
 | 20 | Abra Regras para definir janela diária, duração e dias úteis. |
 | 21 | A margem fixa de deslocamento reserva tempo antes e depois da sugestão. Não usa trânsito em tempo real. |
 | 22 | Escolha o limite de horas para sinalizar sobrecarga. Horários simultâneos contam uma vez. Um evento de dia inteiro ocupa o dia. |
@@ -77,7 +79,7 @@ Para consultar os horários no celular de uma pessoa, basta que a outra comparti
 1. **Quem compartilha, no computador.** Abra o [Google Agenda](https://calendar.google.com/). Em **Minhas agendas**, passe o mouse sobre a agenda de compromissos, clique nos três pontos e abra **Configurações e compartilhamento**.
 2. **Escolha a permissão.** Na seção de compartilhamento, adicione o e-mail Google de quem vai consultar. Comece com a opção que mostra apenas livre/ocupado, sem detalhes. Clique em **Enviar**.
 3. **Quem recebe, no Android.** Abra o link do e-mail na conta convidada. No menu do Google Agenda, marque a agenda compartilhada. Em **Configurações**, selecione essa agenda, usando **Mostrar mais** se preciso, e ative **Sincronizar** se a opção aparecer.
-4. **No Minha Programação.** Abra **Rotina → Agenda a dois → Atualizar agendas**. Marque uma agenda de cada pessoa. Evite calendários de feriados. Abra um dia para ver horários que sobram nas duas agendas. Para adicionar o widget, toque em **Adicionar Nosso tempo**.
+4. **No Minha Programação.** Abra **Rotina → A dois → Atualizar agendas**. Marque uma agenda de cada pessoa. Evite calendários de feriados. Abra um dia para ver horários que sobram nas duas agendas. Para adicionar o widget, toque em **Adicionar Nosso tempo**.
 
 **Confira antes de combinar.** Escolha um compromisso conhecido da outra pessoa dentro do período de planejamento, por exemplo amanhã às 15h. Confira se o horário aparece ocupado no Google Agenda e se o app deixou de oferecê-lo. Só as duas agendas selecionadas entram na comparação. Salvar um evento em uma delas não envia convite à outra pessoa.
 
@@ -87,7 +89,7 @@ Para consultar os horários no celular de uma pessoa, basta que a outra comparti
 
 | Ideia | Como usar |
 |---|---|
-| 24 | Rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. Em Hoje, toque em **Roteiro** ao lado do dia para ver só a viagem daquela data. |
+| 24 | Rotina → Viagens reúne os eventos de viagem dos meses exibidos. Em Hoje, toque em **Roteiro** ao lado do dia para ver só a viagem daquela data. |
 | 25 | Com o local preenchido, Mapa abre o aplicativo de mapas do celular. |
 | 26 | Cada roteiro informa o intervalo de dias fora, contando as datas inicial e final. |
 | 27 | Em Organizar, lance despesas em reais. Os gastos são locais e somados por série em cada roteiro. |
@@ -100,7 +102,7 @@ Use **Ajustes → Widgets → Adicionar widget** ou segure um espaço vazio na t
 
 - **Minha agenda**, **Próximo compromisso**, **Agora**, **A seguir**, **Amanhã**, **Agenda minimalista** e **Linha do tempo** permitem conferir o dia. As listas mostram até quatro eventos, conforme o tamanho. Toque em ✦ para abrir o Muse ou instale o atalho **Abrir o Muse**.
 - **Minha semana**, **Mês** e **Dois meses** abrem a data tocada. Amplie as grades se necessário.
-- **Tempo livre** e **Nosso tempo** procuram o maior intervalo de pelo menos 30 minutos no primeiro dia disponível da próxima semana, dentro do horário configurado. Para o casal, use **Rotina → Agenda a dois**, escolha duas agendas e toque em **Adicionar Nosso tempo**.
+- **Tempo livre** e **Nosso tempo** procuram o maior intervalo de pelo menos 30 minutos no primeiro dia disponível da próxima semana, dentro do horário configurado. Para o casal, use **Rotina → A dois**, escolha duas agendas e toque em **Adicionar Nosso tempo**.
 - **Checklist** exibe tarefas de compromissos em andamento ou futuros. Toque na linha para marcar ou desmarcar. O app lê as mudanças ao voltar. **Datas especiais** e **Viagens** procuram eventos nos próximos 90 dias.
 - **Bom dia** permite incluir uma previsão. Em **Ajustes → Widgets → Previsão para Bom dia**, procure a cidade, escolha o resultado e salve. A previsão do Open-Meteo fica no aparelho por até 16 dias. Repita a consulta para renovar. O modo privado oculta a cidade e a previsão.
 
