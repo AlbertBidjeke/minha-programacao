@@ -87,52 +87,6 @@ extension _Daily on _HomeState {
     until: _until,
     featured: featured,
   );
-  Widget _homeWeek(
-    List<CalEvent> items,
-    DateTime anchor,
-    DateTime now,
-    CalEvent? next,
-  ) {
-    final key = GlobalObjectKey(this);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        WeekView(
-          anchor: anchor,
-          selected: selectedDay,
-          events: items,
-          onSelect: (i) {
-            selectedDay = i;
-            _onLook();
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              final target = key.currentContext;
-              if (target != null) {
-                Scrollable.ensureVisible(
-                  target,
-                  alignment: .25,
-                  duration: const Duration(milliseconds: 220),
-                );
-              }
-            });
-          },
-        ),
-        const SizedBox(height: 16),
-        KeyedSubtree(
-          key: key,
-          child: _timeline(
-            plusDays(anchor, selectedDay),
-            now,
-            items,
-            featured:
-                selectedDay == 0 && homeOrder.contains('next') && look.showHero
-                ? next?.id
-                : null,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _routineLink() => Align(
     alignment: Alignment.centerLeft,
     child: TextButton.icon(
@@ -141,21 +95,6 @@ extension _Daily on _HomeState {
       label: const Text('Minha rotina'),
     ),
   );
-  Widget _tomorrow(List<CalEvent> items, DateTime anchor) {
-    final d = plusDays(anchor, 1);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text('Amanhã', style: serif(21)),
-      subtitle: Text(dayBrief(items, d, _from, _until)),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () {
-        agendaMode = 0;
-        _changeTab(1);
-        _jumpDay(d);
-      },
-    );
-  }
-
   void _createGap(DateTime a, DateTime b) {
     if (writable.isEmpty) {
       _toast('Escolha uma agenda com permissão de edição em Ajustes.');

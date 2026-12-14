@@ -30,6 +30,9 @@ Future<void> start(
   List<Map> events = const [],
   List<int> ids = const [],
   List<String>? homeOrder,
+  String? action,
+  String? studio,
+  Map<String, bool>? changes,
   bool update = false,
   double h = 1300,
   double width = 360,
@@ -38,6 +41,7 @@ Future<void> start(
 }) async {
   SharedPreferences.setMockInitialValues({
     'homeOrder': ?homeOrder,
+    'studio': ?studio,
     'theme': theme,
     'tipWidget': true,
     'tipWeekly': true,
@@ -53,6 +57,12 @@ Future<void> start(
   messenger.setMockMethodCallHandler(ch, (c) async {
     calls.add(c);
     switch (c.method) {
+      case 'widgetAction':
+        return action;
+      case 'taskChanges':
+        return changes;
+      case 'pinWidget':
+        return true;
       case 'openMuse':
         return 'opened';
       case 'appInfo':
@@ -140,15 +150,15 @@ void main() {
     expect(calls.where((c) => c.method == 'openInstallPermission'), isEmpty);
   });
   testWidgets('ao tocar no próximo compromisso abre a ficha', (t) async {
-    await start(t, h: 640, events: [ev(now.add(const Duration(minutes: 30)))]);
-    await t.tap(find.byType(HeroCard));
+    await start(t, h: 640, events: [ev(now)]);
+    await t.tap(find.byType(DailyEntry));
     await t.pumpAndSettle();
     await t.pump(const Duration(seconds: 2));
     expect(find.text('Abrir no Google Agenda'), findsOneWidget);
   });
   testWidgets('ao avançar 13 meses consulta o período novo', (t) async {
     await start(t, h: 2200);
-    await t.tap(find.text('Agenda'));
+    await t.tap(find.text('Calendário'));
     await t.pumpAndSettle();
     for (int i = 0; i < 13; i++) {
       await t.tap(find.bySemanticsLabel('Próximo mês'));
@@ -228,6 +238,10 @@ void main() {
         ev(DateTime(now.year, now.month, 5, 15), id: 2),
       ],
     );
+    await t.tap(find.text('Rotina'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Resumo'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Resumo'));
     await t.pumpAndSettle();
     expect(find.text('Dias livres'), findsOneWidget);
@@ -255,6 +269,8 @@ void main() {
           ev(now.add(const Duration(days: 1)), id: 3, title: 'Folga'),
         ],
       );
+      await t.tap(find.text('Calendário'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Buscar compromissos'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'luis REUNIAO');
@@ -280,13 +296,10 @@ void main() {
       await start(
         t,
         h: 1500,
-        events: [
-          ev(now.add(const Duration(days: 1))),
-          ev(now.add(const Duration(days: 2))),
-        ],
+        events: [ev(now), ev(now.add(const Duration(days: 2)))],
       );
       Future<void> editor() async {
-        await t.tap(find.byType(HeroCard));
+        await t.tap(find.byType(DailyEntry));
         await t.pumpAndSettle();
         await t.tap(find.text('Personalizar cartão'));
         await t.pumpAndSettle();
@@ -300,7 +313,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Atualizar agenda'));
       await t.pumpAndSettle();
-      final event = t.widget<HeroCard>(find.byType(HeroCard)).e;
+      final event = t.widget<DailyEntry>(find.byType(DailyEntry)).event;
       expect(event.type.key, 'health');
       expect(event.color, palette[7]);
       final prefs = await SharedPreferences.getInstance();
@@ -310,7 +323,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Salvar personalização'));
       await t.pumpAndSettle();
-      expect(t.widget<HeroCard>(find.byType(HeroCard)).e.type.key, 'work');
+      expect(
+        t.widget<DailyEntry>(find.byType(DailyEntry)).event.type.key,
+        'work',
+      );
       expect(prefs.getString('eventStyles'), '{}');
     },
   );
@@ -318,7 +334,7 @@ void main() {
   for (final confirm in [true, false]) {
     testWidgets('grava só depois de confirmar ($confirm)', (t) async {
       await start(t, h: 1450);
-      await t.tap(find.text('Novo evento'));
+      await t.tap(find.byTooltip('Novo evento'));
       await t.pumpAndSettle();
       await t.tap(find.text('Auditoria'));
       await t.pumpAndSettle();

@@ -31,7 +31,12 @@ extension _Planner on _HomeState {
     final cals = calendars
         .where((x) => x['visible'] == true && !hidden.contains(x['id']))
         .toList();
-    final chosen = cals.take(2).map((x) => x['id'] as int).toSet();
+    final chosen =
+        (local['pair'] as List?)
+            ?.cast<int>()
+            .where((id) => cals.any((c) => c['id'] == id))
+            .toSet() ??
+        cals.take(2).map((x) => x['id'] as int).toSet();
     _page(pair ? 'Agenda a dois' : 'Planejar semana', (c, r) {
       final now = DateTime.now(), first = dayOnly(now);
       final destinations = plannerCalendars(writable, pair ? chosen : null);
@@ -56,11 +61,23 @@ extension _Planner on _HomeState {
             CheckboxListTile(
               title: Text(cal['name']),
               value: chosen.contains(cal['id']),
-              onChanged: (v) => r(
-                () => v == true
-                    ? chosen.add(cal['id'])
-                    : chosen.remove(cal['id']),
-              ),
+              onChanged: (v) => r(() {
+                if (v == true) {
+                  chosen.add(cal['id']);
+                } else {
+                  chosen.remove(cal['id']);
+                }
+                local['pair'] = chosen.toList();
+              }),
+            ),
+          if (chosen.length == 2)
+            TextButton.icon(
+              onPressed: () {
+                r(() => local['pair'] = chosen.toList());
+                _pinWidget('pair');
+              },
+              icon: const Icon(Icons.widgets_outlined),
+              label: const Text('Adicionar Nosso tempo'),
             ),
         ],
         ExpansionTile(

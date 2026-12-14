@@ -43,6 +43,11 @@ class MainActivity : FlutterActivity() {
     private var notifThen: (() -> Unit)? = null
     private var pickResult: MethodChannel.Result? = null
 
+    override fun onNewIntent(incoming: Intent) {
+        super.onNewIntent(incoming)
+        setIntent(incoming)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "agenda/calendar").setMethodCallHandler { call, result ->
@@ -60,8 +65,22 @@ class MainActivity : FlutterActivity() {
                     }
                     "saveEvent" -> background(result) { CalendarWriter.save(this, call) }
                     "shiftEvents" -> background(result) { CalendarWriter.shift(this, call) }
-                    "widgetIds" -> result.success(AppWidgetManager.getInstance(this)
-                        .getAppWidgetIds(ComponentName(this, AgendaWidget::class.java)).toList())
+                    "taskChanges" -> result.success(CalendarReader.prefs(this).all.filterKeys { it.startsWith("toggle.") })
+                    "ackTasks" -> {
+                        val prefs = CalendarReader.prefs(this)
+                        val edit = prefs.edit()
+                        call.argument<Map<String,Boolean>>("values")?.forEach { (key,v) ->
+                            if(key.startsWith("toggle.") && prefs.all[key]==v) edit.remove(key)
+                        }
+                        edit.apply()
+                        result.success(true)
+                    }
+                    "widgetAction" -> {
+                        val action = intent?.action?.takeIf { it.startsWith("agenda.widget.") }
+                        if(action!=null) intent.action=null
+                        result.success(action?.removePrefix("agenda.widget."))
+                    }
+                    "widgetIds" -> result.success(WidgetCatalog.ids(this).toList())
                     "widgetStyle" -> {
                         val key = "widget." + call.argument<Number>("id")!!.toInt()
                         val prefs = CalendarReader.prefs(this)
@@ -69,7 +88,7 @@ class MainActivity : FlutterActivity() {
                         if (value != null) prefs.edit().putString(key, value).apply()
                         background(result) {
                             if (value != null) AgendaWidget.updateAll(this)
-                            prefs.getString(key, "{}")
+                            prefs.getString(key, null) ?: org.json.JSONObject().put("mode",WidgetCatalog.mode(this,call.argument<Number>("id")!!.toInt())).toString()
                         }
                     }
                     "status" -> result.success(status())
@@ -103,6 +122,7 @@ class MainActivity : FlutterActivity() {
                         val ids = (call.argument<List<Any>>("ids") ?: emptyList()).map { it.toString() }.toSet()
                         val update = CalendarReader.prefs(this).edit().putStringSet("hidden", ids)
                         call.argument<String>("styles")?.let { update.putString("styles",it) }
+                        call.argument<String>("daily")?.let { update.putString("daily",it) }
                         update.apply()
                         background(result) { AgendaWidget.updateAll(this); true }
                     }
@@ -113,8 +133,8 @@ class MainActivity : FlutterActivity() {
                     "pinWidget" -> {
                         val mgr = getSystemService(AppWidgetManager::class.java)
                         if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
-                            mgr.requestPinAppWidget(ComponentName(this, AgendaWidget::class.java), null, null)
-                            result.success(true)
+                            val provider = WidgetCatalog.providers[call.argument<String>("mode")] ?: DayWidget::class.java
+                            result.success(mgr.requestPinAppWidget(ComponentName(this, provider), null, null))
                         } else result.success(false)
                     }
 

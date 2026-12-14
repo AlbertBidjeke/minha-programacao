@@ -16,15 +16,7 @@ const homeLabels = {
   'trips': 'Viagens',
   'tips': 'Dicas',
 };
-const initialOrder = [
-  'next',
-  'week',
-  'links',
-  'new',
-  'stars',
-  'conflicts',
-  'trips',
-];
+const initialOrder = ['week', 'new', 'next'];
 
 Future<List<String>?> organize(BuildContext context, List<String> current) {
   final order = [
@@ -99,6 +91,30 @@ Future<List<String>?> organize(BuildContext context, List<String> current) {
   );
 }
 
+const widgetModes = {
+  'day': 'Minha agenda',
+  'next': 'Próximo compromisso',
+  'now': 'Agora',
+  'upcoming': 'A seguir',
+  'week': 'Minha semana',
+  'month': 'Mês',
+  'two': 'Dois meses',
+  'muse': 'Abrir o Muse',
+  'tomorrow': 'Amanhã',
+  'slot': 'Tempo livre',
+  'travel': 'Viagens',
+  'tasks': 'Checklist',
+  'pair': 'Nosso tempo',
+  'special': 'Datas especiais',
+  'minimal': 'Agenda minimalista',
+  'morning': 'Bom dia',
+  'timeline': 'Linha do tempo',
+  'list': 'Lista',
+  'count': 'Contagem',
+  'free': 'Dias livres',
+  'auto': 'Automático',
+};
+
 Future<void> widgetEditor(
   BuildContext context,
   MethodChannel channel,
@@ -148,16 +164,7 @@ Future<void> widgetEditor(
             Wrap(
               spacing: 6,
               children: [
-                for (final mode in const {
-                  'list': 'Lista',
-                  'next': 'Próximo',
-                  'week': 'Semana',
-                  'month': 'Mês',
-                  'travel': 'Viagens',
-                  'count': 'Contagem',
-                  'free': 'Dias livres',
-                  'auto': 'Automático',
-                }.entries)
+                for (final mode in widgetModes.entries)
                   ChoiceChip(
                     label: Text(mode.value),
                     selected: (opts['mode'] ?? 'list') == mode.key,
@@ -222,6 +229,14 @@ Future<void> widgetEditor(
             Wrap(
               spacing: 6,
               children: [
+                ChoiceChip(
+                  label: const Text('Padrão'),
+                  selected: opts['background'] == null,
+                  onSelected: (_) => refresh(() {
+                    opts.remove('background');
+                    opts.remove('opacity');
+                  }),
+                ),
                 for (final a in {
                   'Noite': 0xff101927,
                   'Vinho': 0xff38192b,

@@ -13,7 +13,7 @@ import android.widget.RemoteViews
 import java.time.LocalDate
 
 /** Widget da tela inicial: mostra os próximos compromissos. Toque abre o app. */
-class AgendaWidget : AppWidgetProvider() {
+open class AgendaWidget : AppWidgetProvider() {
     override fun onDeleted(ctx: Context, ids: IntArray) {
         val edit = CalendarReader.prefs(ctx).edit()
         ids.forEach { edit.remove("widget.$it") }
@@ -44,11 +44,11 @@ class AgendaWidget : AppWidgetProvider() {
         )
 
         fun count(ctx: Context): Int =
-            AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, AgendaWidget::class.java)).size
+            WidgetCatalog.ids(ctx).size
 
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, AgendaWidget::class.java))
+            val ids = WidgetCatalog.ids(ctx)
             if (ids.isEmpty()) return
             refresh(ctx, mgr, ids)
         }
@@ -56,9 +56,16 @@ class AgendaWidget : AppWidgetProvider() {
         private fun refresh(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
             val heightKey = if (ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
                 AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+            val data = WidgetData(ctx)
             ids.forEach { id ->
                 val height = mgr.getAppWidgetOptions(id).getInt(heightKey, 290)
                 val prefs = org.json.JSONObject(CalendarReader.prefs(ctx).getString("widget.$id", "{}") ?: "{}")
+                val mode = prefs.optString("mode",WidgetCatalog.mode(ctx,id))
+                if (mode in WidgetCatalog.providers && mode != "list") {
+                    val view = PastelWidget(ctx, data, mode, prefs, height, id).render()
+                    mgr.updateAppWidget(id,view)
+                    return@forEach
+                }
                 val limit = ((height - 52) / 58).coerceIn(1, prefs.optInt("limit", 4).coerceIn(1,4))
                 val width = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,180)
                 val scale = ctx.resources.configuration.fontScale.coerceAtLeast(1f)

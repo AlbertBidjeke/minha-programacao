@@ -4,17 +4,18 @@ Na tela **Hoje**, toque em **Abrir o Muse** para abrir o aplicativo externo. O a
 
 [Ver a tela com dados de exemplo](docs/inicio-muse.png)
 
-Para começar, toque em **Novo evento** ou em um dia livre na aba **Agenda**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
+Para começar, toque em **+** ou em um dia livre na aba **Calendário**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
 
 Você pode usar a agenda sem configurar nada. As opções de aparência ficam em **Ajustes → Personalização**. Os alertas ficam em **Ajustes → Notificações**.
 
-## Como usar a versão 2.0
+## Como usar a versão 2.1
 
-- **Hoje** mostra o próximo compromisso, a hora atual e os próximos sete dias. Toque em um dia para ver os horários. O sinal de mais em um intervalo livre abre o formulário com até uma hora preenchida. O cálculo considera as agendas visíveis e o horário de trabalho.
-- **Agenda** alterna entre dia, semana e mês. Quem usa o perfil de lista vê Lista no lugar de Mês. Na linha do tempo, arraste os pontos para mover um compromisso ou as setas para mudar a duração em passos de 15 minutos. Também é possível tocar no compromisso e usar os botões de ajuste. Confira a data e confirme. Use o editor do celular para séries e convites.
-- **Viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
-- **Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
-- **Minha rotina → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Toque em **Copiar e abrir o Muse** e cole o texto no aplicativo externo. Para simplesmente abrir o Muse, use o botão de Hoje.
+- **Hoje** mostra os próximos sete dias e a linha do tempo do dia escolhido. O selo Agora destaca os eventos em andamento. Toque em uma faixa para editar ou em um intervalo livre para reservar até uma hora. O botão + cria um evento no dia selecionado. A busca e o compartilhamento estão no Calendário. O tema Lavanda substitui o antigo padrão. Pôr do sol continua em Aparência.
+- **Muse** abre o aplicativo externo com um toque. Se ele gravar um evento em uma agenda sincronizada e visível no Android, volte ao app para conferir. Puxe a tela para atualizar se a sincronização ainda estiver em andamento.
+- **Calendário** alterna entre dia, semana e mês. Quem usa o perfil de lista vê Lista no lugar de Mês. Na linha do tempo, arraste os pontos para mover um compromisso ou as setas para mudar a duração em passos de 15 minutos. Também é possível tocar no compromisso e usar os botões de ajuste. Confira a data e confirme. Use o editor do celular para séries e convites.
+- **Rotina → Minhas viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
+- **Rotina → Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
+- **Rotina → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Toque em **Copiar e abrir o Muse** e cole o texto no aplicativo externo. Para simplesmente abrir o Muse, use o botão de Hoje.
 
 ## Personalize o app
 
@@ -23,7 +24,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 | 01 | Em Ajustes → Personalização → Editar início, arraste e oculte blocos. Em Visualização e gestos, escolha quantos itens mostrar por lista. |
 | 02 | Em Ajustes → Personalização → Aparência, escolha entre sete temas, incluindo Lavanda e Alto contraste. |
 | 03 | Toque no evento e em Personalizar cartão para dar um apelido, ocultar o local ou marcar como favorito. |
-| 04 | Em Ajustes → Personalização → Visualização e gestos, escolha a aba Agenda completa, apenas o mês ou apenas a lista. |
+| 04 | Em Ajustes → Personalização → Visualização e gestos, escolha a aba Calendário completa, apenas o mês ou apenas a lista. |
 | 05 | Ative ou desative os gestos de trocar de mês e arrastar eventos. |
 | 06 | Em Ajustes → Personalização → Perfis, salve o perfil atual com um nome. Para criar outro, altere o tema, as agendas visíveis, os blocos ou os gestos e salve novamente. Toque em um perfil para aplicá-lo. |
 
@@ -35,7 +36,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 | 08 | Na grade de meses, toque num dia livre para criar. Para remarcar, segure um dia com evento e solte sobre a nova data. Confira a mudança. |
 | 09 | Duplicar evento abre uma cópia dos dados básicos para edição. |
 | 10 | No formulário, escolha um modelo ou salve um novo para reutilizar neste celular. |
-| 11 | Minha rotina → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |
+| 11 | Rotina → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |
 | 12 | Em Personalizar cartão, crie uma categoria com nome, cor e ícone. |
 | 13 | No evento, abra Tarefas, anexos e despesas para criar e marcar tarefas. |
 | 14 | Vincule um arquivo pelo seletor do Android. É uma referência local. Mover ou apagar o arquivo pode invalidá-la. |
@@ -48,7 +49,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 |---|---|
 | 17 | Confira os conflitos em Hoje e durante a edição. A verificação usa os eventos carregados e visíveis. |
 | 18 | Resumo → Encontrar uma pausa filtra dias livres e finais de semana no período. |
-| 19 | Minha rotina → Planejar semana mostra as opções em intervalos de 15 minutos. Expanda o dia e escolha um horário para revisar. |
+| 19 | Rotina → Planejar semana mostra as opções em intervalos de 15 minutos. Expanda o dia e escolha um horário para revisar. |
 | 20 | Abra Regras para definir janela diária, duração e dias úteis. |
 | 21 | A margem fixa de deslocamento reserva tempo antes e depois da sugestão. Não usa trânsito em tempo real. |
 | 22 | Escolha o limite de horas para sinalizar sobrecarga. Horários simultâneos contam uma vez. Um evento de dia inteiro ocupa o dia. |
@@ -58,7 +59,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 | Ideia | Como usar |
 |---|---|
-| 24 | Minha rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. |
+| 24 | Rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. |
 | 25 | Com o local preenchido, Mapa abre o aplicativo de mapas do celular. |
 | 26 | Cada roteiro informa o intervalo de dias fora, contando as datas inicial e final. |
 | 27 | Em Organizar, lance despesas em reais. Os gastos são locais e somados por série em cada roteiro. |
@@ -67,12 +68,18 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 ## Escolha os widgets
 
-Em **Ajustes → Widgets**, selecione uma instância. A atualização depende do Android e pode demorar. Os widgets respeitam o apelido e a ocultação de local dos cartões. Use a opção de privacidade para ocultar nomes e locais.
+Use **Ajustes → Widgets → Adicionar widget** ou segure um espaço vazio na tela inicial do Android e procure Programação. Para mudar a privacidade, a cor ou a agenda de um widget, use **Editar widgets instalados**. O Android controla o intervalo de atualização. As contagens e o selo Agora podem atrasar.
+
+- **Minha agenda**, **Próximo compromisso**, **Agora**, **A seguir**, **Amanhã**, **Agenda minimalista** e **Linha do tempo** permitem conferir o dia. As listas mostram até quatro eventos, conforme o tamanho. Toque em ✦ para abrir o Muse ou instale o atalho **Abrir o Muse**.
+- **Minha semana**, **Mês** e **Dois meses** abrem a data tocada. Amplie as grades se necessário.
+- **Tempo livre** e **Nosso tempo** procuram o maior intervalo de pelo menos 30 minutos no primeiro dia disponível da próxima semana, dentro do horário configurado. Para o casal, use **Rotina → Agenda a dois**, escolha duas agendas e toque em **Adicionar Nosso tempo**.
+- **Checklist** exibe tarefas de compromissos em andamento ou futuros. Toque na linha para marcar ou desmarcar. O app lê as mudanças ao voltar. **Datas especiais** e **Viagens** procuram eventos nos próximos 90 dias.
+- **Bom dia** permite incluir uma previsão. Em **Ajustes → Widgets → Previsão para Bom dia**, procure a cidade, escolha o resultado e salve. A previsão do Open-Meteo fica no aparelho por até 16 dias. Repita a consulta para renovar. O modo privado oculta a cidade e a previsão.
 
 | Ideia | Modo |
 |---|---|
-| 30 | Próximo destaca um compromisso em andamento ou o próximo. |
-| 31 | Semana mostra os compromissos restantes até domingo. |
+| 30 | Próximo compromisso destaca o próximo evento futuro. |
+| 31 | Minha semana mostra os próximos sete dias. |
 | 32 | Mês mostra a grade quando há espaço. Amplie o widget para ver os dias ocupados em destaque. Em tamanhos menores, aparece uma lista. |
 | 33 | Viagens usa a categoria escolhida no cartão. Sem categoria, reconhece termos como voo, viagem e auditoria no título ou na descrição original. |
 | 34 | Contagem indica dias ou uma estimativa de minutos até o próximo evento. Não é um cronômetro em tempo real. |

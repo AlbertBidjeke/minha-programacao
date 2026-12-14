@@ -53,7 +53,7 @@ void main() {
     t,
   ) async {
     await f.start(t, h: 1600);
-    await tap(t, 'Agenda');
+    await tap(t, 'Calendário');
     for (final mode in ['Dia', 'Semana']) {
       await tap(t, mode);
       expect(find.byType(DayTimeline), findsOneWidget);
@@ -68,6 +68,8 @@ void main() {
   testWidgets('arrastar exige confirmação e cancelar não grava', (t) async {
     final a = today().add(const Duration(hours: 12));
     await f.start(t, h: 1600, events: [f.ev(a)]);
+    await tap(t, "Calendário");
+    await tap(t, "Dia");
     for (final icon in [Icons.drag_indicator, Icons.expand]) {
       await t.drag(find.byIcon(icon), const Offset(0, 72));
       await t.pumpAndSettle();
@@ -88,7 +90,8 @@ void main() {
       h: 1500,
       events: [f.ev(today(), title: 'Voo para Recife')],
     );
-    await tap(t, 'Viagens');
+    await tap(t, 'Rotina');
+    await tap(t, 'Minhas viagens');
     await tap(t, 'Organizar');
     await tap(t, 'Fazer check-in');
     expect(find.text('Fazer check-in'), findsOneWidget);
@@ -103,7 +106,7 @@ void main() {
       h: 1700,
       events: [f.ev(today(), title: 'Projeto confidencial')],
     );
-    await tap(t, 'Minha rotina');
+    await tap(t, 'Rotina');
     await tap(t, 'Preparar pedido para o Muse');
     final request = t
         .widget<TextField>(find.byType(TextField))

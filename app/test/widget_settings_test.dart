@@ -9,16 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'regression_test.dart' as fixture;
 
 void main() {
-  for (final item in {
-    'list': 'Lista',
-    'next': 'Próximo',
-    'week': 'Semana',
-    'month': 'Mês',
-    'travel': 'Viagens',
-    'count': 'Contagem',
-    'free': 'Dias livres',
-    'auto': 'Automático',
-  }.entries) {
+  for (final item in widgetModes.entries) {
     testWidgets('Widget • ${item.value}', (t) async {
       t.view.physicalSize = const Size(340, 2200);
       t.view.devicePixelRatio = 1;

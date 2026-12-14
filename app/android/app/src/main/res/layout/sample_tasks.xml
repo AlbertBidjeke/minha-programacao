@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/pastel" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:padding="10dp" android:background="@drawable/daily_cream">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+  <TextView android:id="@+id/caption" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Checklist" android:maxLines="1" android:ellipsize="end" android:textColor="#510A43" android:textStyle="bold" android:textSize="17sp"/>
+  <TextView android:id="@+id/datestamp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#510A43" android:textSize="12sp" android:paddingHorizontal="6dp" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/add" android:layout_width="36dp" android:layout_height="36dp"
+   android:background="@drawable/daily_purple" android:textColor="#FFFFFF" android:gravity="center" android:text="+" android:contentDescription="Novo evento" android:textSize="21sp"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="7dp" android:layout_marginTop="5dp" android:background="@drawable/daily_grape" android:textColor="#510A43" android:text="☐   Separar documentos" android:textStyle="bold" android:maxLines="1"/>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="7dp" android:layout_marginTop="5dp" android:background="@drawable/daily_sky" android:textColor="#510A43" android:text="☑   Fazer check-in" android:textStyle="bold" android:maxLines="1"/>
+</LinearLayout>
