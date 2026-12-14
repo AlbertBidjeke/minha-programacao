@@ -1,17 +1,19 @@
-# Minha Programação 1.8.0
+# Minha Programação 1.8.1
 
-Abra **Agenda → Minha rotina**. No Início, o mesmo botão aparece junto dos atalhos. Na mesma linha ficam **Criar por texto** e **Viagens**. Antes de testar uma alteração na agenda sincronizada, crie um evento de teste.
+Para começar, toque em **Novo evento** ou em um dia livre na aba **Agenda**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
+
+Você pode usar a agenda sem configurar nada. As opções de aparência ficam em **Ajustes → Personalização**. Os alertas ficam em **Ajustes → Notificações**.
 
 ## Personalize o app
 
 | Ideia | Onde experimentar |
 |---|---|
-| 01 | Em Ajustes → Editar início, arraste e oculte blocos. Em Ajustes escolha quantos itens mostrar por lista. |
-| 02 | Em Ajustes → Personalizar o visual, escolha entre sete temas, incluindo Lavanda e Alto contraste. |
+| 01 | Em Ajustes → Personalização → Editar início, arraste e oculte blocos. Em Visualização e gestos, escolha quantos itens mostrar por lista. |
+| 02 | Em Ajustes → Personalização → Aparência, escolha entre sete temas, incluindo Lavanda e Alto contraste. |
 | 03 | Toque no evento e em Personalizar cartão para dar um apelido, ocultar o local ou marcar como favorito. |
-| 04 | Em Minha rotina, escolha a aba Agenda completa, apenas o mês ou apenas a lista. |
+| 04 | Em Ajustes → Personalização → Visualização e gestos, escolha a aba Agenda completa, apenas o mês ou apenas a lista. |
 | 05 | Ative ou desative os gestos de trocar de mês e arrastar eventos. |
-| 06 | Salve o perfil atual com um nome. Para criar outro, altere o tema, as agendas visíveis, os blocos ou os gestos e salve novamente. Toque em um perfil para aplicá-lo. |
+| 06 | Em Ajustes → Personalização → Perfis, salve o perfil atual com um nome. Para criar outro, altere o tema, as agendas visíveis, os blocos ou os gestos e salve novamente. Toque em um perfil para aplicá-lo. |
 
 ## Crie e edite compromissos
 
@@ -53,7 +55,7 @@ Abra **Agenda → Minha rotina**. No Início, o mesmo botão aparece junto dos a
 
 ## Escolha os widgets
 
-Em **Ajustes → Editar widgets**, selecione uma instância. A atualização depende do Android e pode demorar. Os widgets respeitam o apelido e a ocultação de local dos cartões. Use a opção de privacidade para ocultar nomes e locais.
+Em **Ajustes → Widgets**, selecione uma instância. A atualização depende do Android e pode demorar. Os widgets respeitam o apelido e a ocultação de local dos cartões. Use a opção de privacidade para ocultar nomes e locais.
 
 | Ideia | Modo |
 |---|---|
@@ -70,7 +72,7 @@ Em **Ajustes → Editar widgets**, selecione uma instância. A atualização dep
 
 | Ideia | Como usar |
 |---|---|
-| 38 | Minha rotina → Avisos inteligentes oferece lembretes para todos os eventos com hora ou para categorias específicas, incluindo as criadas por você. A escolha no cartão prevalece sobre o texto original. Escolha 30, 60 ou 120 minutos. |
+| 38 | Ajustes → Notificações → Avisos inteligentes oferece lembretes para todos os eventos com hora ou para categorias específicas, incluindo as criadas por você. A escolha no cartão prevalece sobre o texto original. Escolha 30, 60 ou 120 minutos. |
 | 39 | Ative o resumo diário a partir das 8h. O Android faz verificações periódicas e pode atrasar ou suprimir avisos. |
 | 40 | Os alertas de mudança comparam título, local e horário da próxima ocorrência conhecida de cada evento nos próximos 30 dias. Não detectam exclusões. |
 | 41 | Toque em Abrir app ou Ver na agenda nos lembretes individuais. |

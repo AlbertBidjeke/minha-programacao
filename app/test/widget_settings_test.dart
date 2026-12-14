@@ -78,7 +78,8 @@ void main() {
       return true;
     });
     for (final name in [
-      'Minha rotina',
+      'Ajustes',
+      'Notificações',
       'Avisos inteligentes',
       'Resumo diário a partir das 8h',
       'Silenciar avisos das 22h às 7h',

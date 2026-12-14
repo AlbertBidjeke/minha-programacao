@@ -113,12 +113,16 @@ extension _Studio on _HomeState {
           ),
         ),
       );
-  Widget _tools() =>
-      RoutineActions(studio: _studio, quick: _quick, trips: _trips);
+  Widget _tools() => RoutineActions(studio: _studio, create: _newEvent);
   void _studio() => _page(
     'Minha rotina',
     (c, r) => [
-      _heading('Planejamento'),
+      _link(
+        Icons.edit_note,
+        'Criar por texto',
+        'Exemplo: Dentista sexta às 15h',
+        _quick,
+      ),
       _link(
         Icons.date_range,
         'Planejar semana',
@@ -137,7 +141,7 @@ extension _Studio on _HomeState {
         'Roteiros, dias fora e gastos',
         _trips,
       ),
-      _heading('Organização'),
+
       _link(
         Icons.library_add_check_outlined,
         'Editar em lote',
@@ -151,97 +155,146 @@ extension _Studio on _HomeState {
         _history,
       ),
       _link(
-        Icons.notifications_outlined,
-        'Avisos inteligentes',
-        'Resumo diário, mudanças e lembretes',
-        _alerts,
+        Icons.auto_awesome,
+        'Abrir o Muse',
+        'Usar o assistente externo',
+        _openMuse,
       ),
-      _heading('Visual da aba Agenda'),
-      Wrap(
-        spacing: 8,
+    ],
+  );
+
+  void _personalization() => _page(
+    'Personalização',
+    (c, r) => [
+      _link(
+        Icons.palette_outlined,
+        'Aparência',
+        'Cores, meses e textos',
+        _openCustomize,
+      ),
+      _link(
+        Icons.dashboard_customize_outlined,
+        'Editar início',
+        'Escolher e ordenar os blocos',
+        () async {
+          await _layout();
+          r(() {});
+        },
+      ),
+      ExpansionTile(
+        title: const Text('Visualização e gestos'),
+        subtitle: Text('Agenda · $view'),
         children: [
-          for (final v in ['Completa', 'Mês', 'Lista'])
-            ChoiceChip(
-              label: Text(v),
-              selected: view == v,
-              onSelected: (_) => r(() => view = v),
+          _heading('Visual da aba Agenda'),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final v in ['Completa', 'Mês', 'Lista'])
+                ChoiceChip(
+                  label: Text(v),
+                  selected: view == v,
+                  onSelected: (_) => r(() => view = v),
+                ),
+            ],
+          ),
+          SwitchListTile(
+            title: const Text('Deslizar para mudar o mês'),
+            value: swipe,
+            onChanged: (v) => r(() => swipe = v),
+          ),
+          SwitchListTile(
+            title: const Text('Arrastar para remarcar'),
+            value: drag,
+            onChanged: (v) => r(() => drag = v),
+          ),
+          ListTile(
+            title: const Text('Eventos por lista no Início'),
+            trailing: DropdownButton<int>(
+              value: groupSize,
+              items: [
+                for (final n in [1, 2, 4, 8])
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (n) {
+                if (n != null) {
+                  r(() => groupSize = n);
+                  prefs?.setInt('groupSize', n);
+                }
+              },
             ),
+          ),
         ],
       ),
-      SwitchListTile(
-        title: const Text('Deslizar para mudar o mês'),
-        value: swipe,
-        onChanged: (v) => r(() => swipe = v),
-      ),
-      SwitchListTile(
-        title: const Text('Arrastar para remarcar'),
-        value: drag,
-        onChanged: (v) => r(() => drag = v),
-      ),
-      _heading('Perfis'),
-      const Text(
-        'Guarde o tema, as agendas visíveis, os blocos do Início, a visualização e os gestos atuais.',
-      ),
-      for (final p in _list('profiles'))
-        ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: Text(p['name']),
-          subtitle: Text('Aplicar · ${p['view']}'),
-          trailing: IconButton(
-            tooltip: 'Apagar perfil',
-            icon: const Icon(Icons.close),
-            onPressed: () => r(() => _list('profiles').remove(p)),
+      ExpansionTile(
+        title: const Text('Perfis'),
+        children: [
+          const Text(
+            'Guarde o tema, as agendas visíveis, os blocos do Início, a visualização e os gestos atuais.',
           ),
-          onTap: () async {
-            final ids = List<String>.from(p['hidden']);
-            try {
-              await _ch.invokeMethod('setHidden', {'ids': ids});
-            } catch (_) {
-              _toast('Não consegui aplicar as agendas.');
-              return;
-            }
-            if (!c.mounted) return;
-            r(() {
-              hidden = ids.map(int.parse).toSet();
-              look.themeId = p['theme'];
-              look.months = p['months'];
-              homeOrder = List<String>.from(p['order']);
-              groupSize = p['size'];
-              view = p['view'];
-              swipe = p['swipe'];
-              drag = p['drag'];
-              prefs?.setStringList('hidden', ids);
-              prefs?.setStringList('homeOrder', homeOrder);
-              prefs?.setInt('groupSize', groupSize);
-              lookUpdated(prefs);
-            });
-            Navigator.pop(c);
-          },
-        ),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.add),
-        label: const Text('Salvar perfil atual'),
-        onPressed: () async {
-          final name = await _askText(
-            'Nome do perfil',
-            'Trabalho, casa ou férias',
-          );
-          if (name != null) {
-            r(
-              () => _list('profiles').add({
-                'name': name,
-                'theme': look.themeId,
-                'months': look.months,
-                'hidden': hidden.map((i) => '$i').toList(),
-                'order': homeOrder,
-                'size': groupSize,
-                'view': view,
-                'swipe': swipe,
-                'drag': drag,
-              }),
-            );
-          }
-        },
+          for (final p in _list('profiles'))
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: Text(p['name']),
+              subtitle: Text('Aplicar · ${p['view']}'),
+              trailing: IconButton(
+                tooltip: 'Apagar perfil',
+                icon: const Icon(Icons.close),
+                onPressed: () => r(() => _list('profiles').remove(p)),
+              ),
+              onTap: () async {
+                final ids = List<String>.from(p['hidden']);
+                try {
+                  await _ch.invokeMethod('setHidden', {'ids': ids});
+                } catch (_) {
+                  _toast('Não consegui aplicar as agendas.');
+                  return;
+                }
+                if (!c.mounted) return;
+                r(() {
+                  hidden = ids.map(int.parse).toSet();
+                  look.themeId = p['theme'];
+                  look.months = p['months'];
+                  homeOrder = List<String>.from(p['order']);
+                  look.showHero = p['showHero'] ?? look.showHero;
+                  groupSize = p['size'];
+                  view = p['view'];
+                  swipe = p['swipe'];
+                  drag = p['drag'];
+                  prefs?.setStringList('hidden', ids);
+                  prefs?.setStringList('homeOrder', homeOrder);
+                  prefs?.setInt('groupSize', groupSize);
+                  lookUpdated(prefs);
+                });
+                Navigator.pop(c);
+              },
+            ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Salvar perfil atual'),
+            onPressed: () async {
+              final name = await _askText(
+                'Nome do perfil',
+                'Trabalho, casa ou férias',
+              );
+              if (name != null) {
+                r(
+                  () => _list('profiles').add({
+                    'name': name,
+                    'theme': look.themeId,
+                    'months': look.months,
+                    'hidden': hidden.map((i) => '$i').toList(),
+                    'order': homeOrder,
+                    'showHero': look.showHero,
+                    'size': groupSize,
+                    'view': view,
+                    'swipe': swipe,
+                    'drag': drag,
+                  }),
+                );
+              }
+            },
+          ),
+        ],
       ),
     ],
   );

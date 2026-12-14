@@ -24,13 +24,12 @@ const initialOrder = [
   'stars',
   'conflicts',
   'trips',
-  'tips',
 ];
 
 Future<List<String>?> organize(BuildContext context, List<String> current) {
   final order = [
     ...current,
-    ...initialOrder.where((e) => !current.contains(e)),
+    ...homeLabels.keys.where((e) => !current.contains(e)),
   ];
   final active = current.toSet();
   return showModalBottomSheet<List<String>>(
@@ -267,6 +266,13 @@ Future<void> widgetEditor(
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Atualizar widget'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx, false);
+                pin();
+              },
+              child: const Text('Adicionar outro widget'),
             ),
             TextButton(
               onPressed: () => refresh(opts.clear),
