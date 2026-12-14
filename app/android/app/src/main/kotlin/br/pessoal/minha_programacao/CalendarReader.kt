@@ -56,6 +56,7 @@ object CalendarReader {
             CalendarContract.Calendars.ACCOUNT_TYPE,
             CalendarContract.Calendars.CALENDAR_COLOR,
             CalendarContract.Calendars.VISIBLE,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
         )
         ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null).use { c ->
             checkNotNull(c) { "O Android não retornou a agenda" }
@@ -67,6 +68,7 @@ object CalendarReader {
                     "google" to (c.getString(3) == "com.google"),
                     "color" to c.getInt(4),
                     "visible" to (c.getInt(5) == 1),
+                    "writable" to (c.getInt(6) >= CalendarContract.Calendars.CAL_ACCESS_EDITOR),
                 ))
             }
         }

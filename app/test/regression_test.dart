@@ -86,9 +86,21 @@ Future<void> start(
         return true;
       case 'status':
         return 'granted';
+      case 'writePermission':
+        return true;
+      case 'saveEvent':
+        return 42;
       case 'calendars':
         return [
-          {'id': 1, 'visible': true, 'google': true, 'color': 0},
+          {
+            'id': 1,
+            'writable': true,
+            'account': 'Teste',
+            'name': 'Família',
+            'visible': true,
+            'google': true,
+            'color': 0,
+          },
         ];
       case 'events':
         return events;
@@ -302,4 +314,33 @@ void main() {
       expect(prefs.getString('eventStyles'), '{}');
     },
   );
+
+  for (final confirm in [true, false]) {
+    testWidgets('grava só depois de confirmar ($confirm)', (t) async {
+      await start(t, h: 1450);
+      await t.tap(find.text('Novo evento'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Auditoria'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Revisar e salvar'));
+      await t.pumpAndSettle();
+      expect(calls.where((c) => c.method == 'writePermission'), isEmpty);
+      await t.tap(find.text(confirm ? 'Salvar' : 'Cancelar'));
+      await t.pumpAndSettle();
+      expect(
+        calls.where((c) => c.method == 'writePermission').length,
+        confirm ? 1 : 0,
+      );
+      expect(
+        calls.where((c) => c.method == 'saveEvent').length,
+        confirm ? 1 : 0,
+      );
+      if (confirm) {
+        final data = calls.firstWhere((c) => c.method == 'saveEvent').arguments;
+        expect(data['title'], 'Auditoria');
+        expect(data['allDay'], isTrue);
+        expect(data['calendar'], 1);
+      }
+    });
+  }
 }

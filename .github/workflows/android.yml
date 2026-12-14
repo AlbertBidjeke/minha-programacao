@@ -11,7 +11,7 @@ on:
       novidades:
         description: Texto exibido no aviso de atualização
         type: string
-        default: Veja os próximos sete dias no Início, consulte dias livres no Resumo e redimensione o widget para mostrar até quatro compromissos. Corrigimos as datas de eventos recorrentes e a leitura dos meses mais distantes.
+        default: Edite seus compromissos, mova eventos entre dias e crie modelos. Personalize o Início, cartões, categorias e widgets. Confira conflitos e dias livres e monte imagens com os eventos que deseja compartilhar.
 
 permissions:
   contents: read

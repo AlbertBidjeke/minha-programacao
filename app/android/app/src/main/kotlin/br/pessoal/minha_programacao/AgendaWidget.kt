@@ -49,16 +49,22 @@ class AgendaWidget : AppWidgetProvider() {
         private fun refresh(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
             val heightKey = if (ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
                 AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
-            ids.groupBy { id ->
+            ids.forEach { id ->
                 val height = mgr.getAppWidgetOptions(id).getInt(heightKey, 290)
-                ((height - 52) / 58).coerceIn(1, rows.size)
-            }.forEach { (limit, widgets) ->
-                mgr.updateAppWidget(widgets.toIntArray(), build(ctx, limit))
+                val prefs = org.json.JSONObject(CalendarReader.prefs(ctx).getString("widget.$id", "{}") ?: "{}")
+                val limit = ((height - 52) / 58).coerceIn(1, prefs.optInt("limit", 4).coerceIn(1,4))
+                mgr.updateAppWidget(id, build(ctx, limit, prefs))
             }
         }
 
-        private fun build(ctx: Context, limit: Int): RemoteViews {
+        private fun build(ctx: Context, limit: Int, prefs: org.json.JSONObject): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.agenda_widget)
+            val accent = prefs.optLong("accent", 0xffd8b25c).toInt()
+            v.setTextColor(R.id.today, accent)
+            if (prefs.has("background")) {
+                val alpha = prefs.optInt("opacity", 90) * 255 / 100
+                v.setInt(R.id.root, "setBackgroundColor", (alpha shl 24) or (prefs.optInt("background") and 0xffffff))
+            }
             val open = PendingIntent.getActivity(
                 ctx, 0,
                 Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -85,13 +91,15 @@ class AgendaWidget : AppWidgetProvider() {
                     .filter { it.activeOrFuture(today, now) }
                     .sortedWith(compareBy<Ev> { maxOf(today, it.startDate) }
                         .thenBy { it.allDay }.thenBy { it.begin })
+                    .filter { !prefs.optBoolean("today") || it.startDate <= today }
+                    .filter { prefs.optLong("calendar", -1) == -1L || it.calendarId == prefs.optLong("calendar") }
                     .take(limit)
             } catch (e: Exception) {
                 message("Falha ao ler a agenda. Toque para tentar novamente.")
                 return v
             }
 
-            if (evs.isEmpty()) { message("Sem compromissos nos próximos 90 dias"); return v }
+            if (evs.isEmpty()) { message(if (prefs.optBoolean("today")) "Sem compromissos restantes hoje" else "Sem compromissos nos próximos 90 dias"); return v }
 
             v.setViewVisibility(R.id.empty, View.GONE)
             rows.forEachIndexed { i, r ->
@@ -99,8 +107,9 @@ class AgendaWidget : AppWidgetProvider() {
                 val e = evs[i]
                 v.setViewVisibility(r[0], View.VISIBLE)
                 v.setInt(r[1], "setColorFilter", Palette.forEvent(e))
-                v.setTextViewText(r[2], e.title)
-                v.setTextViewText(r[3], Fmt.date(e) + if (e.location.isNotBlank()) " · ${e.location}" else "")
+                v.setTextColor(r[4], accent)
+                v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else e.title)
+                v.setTextViewText(r[3], Fmt.date(e) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && e.location.isNotBlank()) " · ${e.location}" else "")
                 val label = when {
                     !e.allDay && e.begin <= now && e.end > now -> "Agora"
                     !e.allDay && e.startDate == today -> Fmt.hm(e.begin)
