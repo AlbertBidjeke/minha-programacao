@@ -93,6 +93,14 @@ int daysBetween(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day).
 /* ---------------------------------------------------------------------------
    Evento
    --------------------------------------------------------------------------- */
+const categoryIcons=[Icons.star,Icons.sports_soccer,Icons.pets,Icons.business_center,Icons.flight,Icons.home,Icons.restaurant,Icons.favorite,Icons.school,Icons.music_note];
+final customCategories=<String,Map>{};
+EvType? customType(String? key){
+ final c=customCategories[key];
+ if(c==null)return null;
+ return EvType(key!,null,categoryIcons[c['icon']],Scene.none,c['name'],c['name']);
+}
+
 class CalEvent {
   final String id;
   final int eventId, calendarId, beginMs, endMs;
@@ -101,10 +109,35 @@ class CalEvent {
   final DateTime start, end, startDay, lastDay;
   final int? eventColor;
   late Color color;
-  late final EvType type = typeOf(title, desc);
+  EventStyle appearance=const EventStyle();
+  String? originalTitle;
+  String? originalLocation;
+  final EvType? _overrideType;
+  late final EvType type = _overrideType ?? typeOf(title, desc);
+
+  String get styleKey => '$calendarId:$eventId';
+
+  bool activeAtOrAfter(DateTime now) => allDay
+      ? !lastDay.isBefore(dayOnly(now))
+      : end.isAfter(now) || !start.isBefore(now);
+
+  CalEvent styled(EventStyle style) {
+    final copy = CalEvent._(id, eventId, calendarId, beginMs, endMs, style.alias.isEmpty ? originalTitle??title : style.alias, style.hideLocation ? "" : originalLocation??location, desc,
+        allDay, start, end, startDay, lastDay, eventColor,
+        customType(style.category)??[...types, otherType].where((t) => t.key == style.category).firstOrNull);
+    copy.appearance=style;
+    copy.originalTitle=originalTitle??title;
+    copy.originalLocation=originalLocation??location;
+    final index = style.color??customCategories[style.category]?['color'] as int?;
+    copy.color = index != null && index >= 0 && index < palette.length
+        ? palette[index] : defaultColor;
+    return copy;
+  }
+
+  Color get defaultColor => eventColor != null ? prettyColor(eventColor!) : palette[titleHash(title) % palette.length];
 
   CalEvent._(this.id, this.eventId, this.calendarId, this.beginMs, this.endMs, this.title, this.location, this.desc,
-      this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor);
+      this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor, [this._overrideType]);
 
   factory CalEvent.fromMap(Map m) {
     final allDay = m['allDay'] == true;
@@ -169,12 +202,12 @@ int titleHash(String t) {
 }
 
 /// Chave da foto de um compromisso: vale para todos os eventos com o mesmo nome.
-String photoKey(CalEvent e) => e.title.toLowerCase();
+String photoKey(CalEvent e) => (e.originalTitle??e.title).toLowerCase();
 
 /// Dá a cada evento a sua cor: a escolhida no Google, ou uma fixa por título.
 List<CalEvent> colorize(List<CalEvent> list) {
   for (final e in list) {
-    e.color = e.eventColor != null ? prettyColor(e.eventColor!) : palette[titleHash(e.title) % palette.length];
+    e.color = e.defaultColor;
   }
   list.sort((a, b) => a.start.compareTo(b.start));
   return list;
@@ -216,8 +249,16 @@ List<CalEvent> demoEvents() {
 
 /// A lista já está em ordem de início. O fim de um evento com hora é exclusivo.
 CalEvent? nextEvent(List<CalEvent> events, DateTime now) {
-  final day = dayOnly(now);
-  return events.where((e) => e.allDay
-      ? !e.lastDay.isBefore(day)
-      : e.end.isAfter(now) || !e.start.isBefore(now)).firstOrNull;
+  return events.where((e) => e.activeAtOrAfter(now)).firstOrNull;
+}
+
+class EventStyle {
+  final String? category;
+  final int? color;
+  final String alias;
+  final bool favorite, compact, hideLocation;
+  const EventStyle({this.category,this.color,this.alias='',this.favorite=false,this.compact=false,this.hideLocation=false});
+  bool get isDefault=>category==null&&color==null&&alias.isEmpty&&!favorite&&!compact&&!hideLocation;
+  Map<String,dynamic> toJson()=>{'category':category,'color':color,'alias':alias,'favorite':favorite,'compact':compact,'hideLocation':hideLocation};
+  factory EventStyle.fromJson(Map m)=>EventStyle(category:m['category'],color:m['color'],alias:m['alias']??'',favorite:m['favorite']==true,compact:m['compact']==true,hideLocation:m['hideLocation']==true);
 }

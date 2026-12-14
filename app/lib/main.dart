@@ -1,4 +1,7 @@
 import 'week.dart';
+import 'planning.dart';
+import 'preferences_ui.dart';
+import 'event_tools.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +13,8 @@ import 'share.dart';
 import 'update.dart';
 import 'look.dart';
 import 'customize.dart';
+
+part 'changes.dart';
 
 const _ch = MethodChannel('agenda/calendar');
 
@@ -38,6 +43,9 @@ class AgendaApp extends StatelessWidget {
             .copyWith(primary: th.accent, onPrimary: th.onAccent, surface: th.sheet, onSurface: th.fg);
         return MaterialApp(
           title: 'Minha Programação',
+          locale: const Locale('pt','BR'),
+          supportedLocales: const [Locale('pt','BR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: scheme, useMaterial3: true,
@@ -60,6 +68,24 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   SharedPreferences? prefs;
   String perm = 'loading'; // loading | granted | ask | blocked
+  bool _writing = false;
+  List<String> homeOrder=initialOrder;
+  int groupSize=4;
+
+  Future<void> _layout()async{
+    final order=await organize(context,homeOrder);
+    if(order==null||!mounted)return;
+    setState(()=>homeOrder=order);
+    await prefs?.setStringList('homeOrder',order);
+  }
+
+  Widget _group(String title,List<CalEvent> items){
+    if(items.isEmpty)return const SizedBox.shrink();
+    return Padding(padding:const EdgeInsets.only(bottom:14),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(title,style:serif(22)),
+      for(final e in items.take(groupSize))ListTile(contentPadding:EdgeInsets.zero,leading:Icon(e.type.icon,color:e.color),title:Text(e.title),subtitle:Text('${e.dateLabel().$1} · ${e.dateLabel().$2}'),onTap:()=>_cardOptions(e)),
+    ])));
+  }
   bool demo = false;
   List<CalEvent> all = [];
   List<Map> calendars = [];
@@ -75,6 +101,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final scroll = ScrollController();
 
   Map<String, String> photos = {};
+  Map<String, EventStyle> styles = {};
   bool weekly = false;
   Set<int> newIds = {};
   bool notifyNew = false;
@@ -130,8 +157,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     prefs = await SharedPreferences.getInstance();
     hidden = (prefs!.getStringList('hidden') ?? []).map(int.parse).toSet();
     look.load(prefs!);
+    groupSize=prefs!.getInt('groupSize')??4;
+    homeOrder=prefs!.getStringList('homeOrder')??initialOrder;
+    customCategories.clear();
+    try{customCategories.addAll(Map<String,Map>.from(jsonDecode(prefs!.getString('customCategories')??'{}')));}catch(_){}
+
     lookChanged.value++;
     try { photos = Map<String, String>.from(jsonDecode(prefs!.getString('photos') ?? '{}') as Map); } catch (_) {}
+    try {
+      final data = jsonDecode(prefs!.getString('eventStyles') ?? '{}') as Map;
+      styles = {for (final entry in data.entries) entry.key as String: EventStyle.fromJson(entry.value)};
+    } catch (_) { styles = {}; }
     try { await updater.loadInfo(); } catch (_) {}
     await _check();
     _autoCheckUpdate();
@@ -238,7 +274,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   List<CalEvent> get events {
     if (demo) return demoCache ??= demoEvents();
     final visible = {for (final c in calendars) if (c['visible'] == true) (c['id'] as num).toInt()};
-    return all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId)).toList();
+    return all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId))
+        .map((e) => styles.containsKey(e.styleKey) ? e.styled(styles[e.styleKey]!) : e).toList();
   }
   List<CalEvent>? demoCache;
 
@@ -391,6 +428,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (old != null) _ch.invokeMethod('deletePhoto', {'path': old}).catchError((_) => null);
   }
 
+  Future<void> _search() async {
+    final hit = await Navigator.push<CalEvent>(context, MaterialPageRoute(builder: (_) => EventSearch(events: events)));
+    if (mounted && hit != null) {
+      final selected = events.where((e) => e.id == hit.id).firstOrNull;
+      if (selected != null) _cardOptions(selected);
+    }
+  }
+
+  Future<void> _style(CalEvent e) async {
+    final result = await chooseStyle(context, e, styles[e.styleKey] ?? const EventStyle(),()async{
+      await prefs?.setString('customCategories',jsonEncode(customCategories));
+    });
+    if (result == null || !mounted) return;
+    final updated = {...styles, e.styleKey: result};
+    if (result.isDefault) updated.remove(e.styleKey);
+    try {
+      if (await prefs?.setString('eventStyles', jsonEncode(updated)) != true) throw StateError('storage');
+      if (mounted) setState(() => styles = updated);
+      _toast(result.isDefault ? 'Padrão restaurado.' : 'Cartão personalizado.');
+    } catch (_) {
+      _toast('Não consegui salvar o cartão. Tente de novo.');
+    }
+  }
+
   void _cardOptions(CalEvent e) {
     final hasPhoto = photos.containsKey(photoKey(e));
     final (date, time) = e.dateLabel();
@@ -407,6 +468,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
               child: Text('$date · $time', style: TextStyle(color: gold))),
+          if (!demo) ...[
+            ListTile(leading:Icon(Icons.edit_outlined,color:gold),title:const Text('Editar aqui'),subtitle:const Text('Eventos individuais sem convidados'),onTap:(){Navigator.pop(ctx);_edit(event:e);}),
+            ListTile(leading:Icon(Icons.copy,color:gold),title:const Text('Duplicar evento'),onTap:(){Navigator.pop(ctx);_edit(event:e,copy:true);}),
+            ListTile(leading: Icon(Icons.palette_outlined, color: gold),
+              title: const Text('Personalizar cartão'),
+              subtitle: const Text('Categoria e cor neste app'),
+              onTap: () { Navigator.pop(ctx); _style(e); }),
+            ListTile(leading: Icon(Icons.edit_calendar_outlined, color: gold),
+              title: const Text('Editar na agenda do celular'),
+              subtitle: const Text('Nome, data, horário e local'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _ch.invokeMethod('editEvent', {'id': e.eventId, 'begin': e.beginMs, 'end': e.endMs}).catchError((_) {
+                  _toast('Não foi possível abrir o editor. Confira o acesso à agenda.');
+                  return null;
+                });
+              }),
+          ],
           if (!demo)
             ListTile(
               leading: Icon(Icons.open_in_new, color: gold),
@@ -432,6 +511,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               title: const Text('Remover a foto', style: TextStyle(fontSize: 16.5)),
               onTap: () { Navigator.pop(ctx); _removePhoto(e); },
             ),
+          if(!demo) ListTile(leading:const Icon(Icons.delete_outline),title:const Text('Excluir evento'),onTap:(){
+            Navigator.pop(ctx);final source=all.where((x)=>x.id==e.id).firstOrNull;
+            if(source!=null)_commit(Draft.fromEvent(source),source:source,remove:true);
+          }),
           const SizedBox(height: 10),
         ]),
       ),
@@ -472,7 +555,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (r == 'erro') _toast('Não consegui abrir o Muse.');
   }
 
-  void _newEvent() => _ch.invokeMethod('newEvent').catchError((_) { _toast('Não consegui abrir a agenda.'); return null; });
+  void _newEvent()=>_edit(date:plusDays(today(),selectedDay));
 
   void _openMap(CalEvent e) => _ch.invokeMethod('openMap', {'place': e.location}).catchError((_) { _toast('Não consegui abrir o mapa.'); return null; });
 
@@ -631,7 +714,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final m1 = start, m2 = DateTime(start.year, start.month + 1);
     final (:inRange, :byDay) = periodData(evs, start, look.months);
     final anchor = demo ? DateTime(2026, 11, 16) : today();
-    final next = nextEvent(evs, demo ? anchor : DateTime.now());
+    final now=demo?anchor:DateTime.now();
+    final next = nextEvent(evs,now);
+    final upcoming=evs.where((e)=>e.activeAtOrAfter(now)).toList();
+    final conflicts=<CalEvent>{};
+    for(int i=0;i+1<upcoming.length;i++){
+      final e=upcoming[i];
+      if(e.end.isAfter(upcoming[i+1].start)){conflicts.add(e);conflicts.add(upcoming[i+1]);}
+    }
     void share() => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.');
     final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
@@ -667,40 +757,42 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       Text(look.title, style: serif(29)),
                     ])),
                     IconButton(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
-                    IconButton(tooltip: 'Menu', onPressed: _menu, icon: Icon(Icons.more_horiz, color: fg)),
+                    IconButton(tooltip: 'Buscar compromissos', onPressed: _search, icon: Icon(Icons.search, color: fg)),
                   ])
                 else
                   Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1),
-                      onToday: _goToday, onMenu: _menu, onShare: share),
+                      onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
                 if (upd != null) _updateCard(),
                 if (tab == 0) ...[
-                  if (next != null && look.showHero) ...[
-                    HeroCard(e: next, onTap: () => _cardOptions(next), reference: anchor),
-                    const SizedBox(height: 18),
-                  ],
-                  if (covered) ...[
-                    WeekView(anchor: anchor, selected: selectedDay, events: evs,
-                        onSelect: (i) => setState(() => selectedDay = i), onOpen: _cardOptions),
-                    const SizedBox(height: 16),
-                  ],
-                  _shortcuts(),
-                  if (!demo && newIds.isNotEmpty) _newCard(evs),
-                  if (noGoogle) _noGoogleTip(),
-                  if (!demo && lastSync != null) ?_currentTip(),
+                  if(noGoogle)_noGoogleTip(),
+                  for(final section in homeOrder)
+                    switch(section){
+                      'next' when next!=null&&look.showHero=>Padding(padding:const EdgeInsets.only(bottom:18),child:HeroCard(e:next,onTap:()=>_cardOptions(next),reference:anchor)),
+                      'week' when covered=>Padding(padding:const EdgeInsets.only(bottom:16),child:WeekView(anchor:anchor,selected:selectedDay,events:evs,onSelect:(i)=>setState(()=>selectedDay=i),onOpen:_cardOptions)),
+                      'links'=>_shortcuts(),
+                      'new' when !demo&&newIds.isNotEmpty=>_newCard(evs),
+                      'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite).toList()),
+                      'conflicts'=>_group('Horários sobrepostos',conflicts.toList()),
+                      'trips'=>_group('Próximas viagens',upcoming.where((e)=>e.type.key=='travel').toList()),
+                      'tips' when !demo&&lastSync!=null=>_currentTip()??const SizedBox.shrink(),
+                      _=>const SizedBox.shrink(),
+                    },
+                  TextButton.icon(onPressed:_layout,icon:const Icon(Icons.dashboard_customize_outlined),label:const Text('Editar início')),
                 ],
                 if (covered && tab == 1) ...[
+                  if(!demo) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Segure um dia com evento e arraste para mudar a data.')),
                   GestureDetector(
                     onHorizontalDragEnd: (d) {
                       final v = d.primaryVelocity ?? 0;
                       if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
                     },
                     child: Column(children: [
-                      MonthPanel(month: m1, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
+                      MonthPanel(month: m1, byDay: byDay, onMove: demo?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       if (look.months == 2) ...[
                         const SizedBox(height: 14),
-                        MonthPanel(month: m2, byDay: byDay, onTapDay: (d) => _focusDay(d, inRange)),
+                        MonthPanel(month: m2, byDay: byDay, onMove: demo?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       ],
                     ]),
                   ),
@@ -715,6 +807,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ],
                 ],
                 if (covered && tab == 2) ...[
+                  if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
                   if (look.showSummary) ...[
                     const SizedBox(height: 14),
                     SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
@@ -788,6 +881,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: fgFaint, borderRadius: BorderRadius.circular(4)))),
               const SizedBox(height: 14),
               const Text('Menu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              ListTile(title:const Text('Eventos por lista no Início'),subtitle:const Text('Favoritos, conflitos e viagens'),trailing:DropdownButton<int>(value:groupSize,items:[for(final n in [1,2,4,8]) DropdownMenuItem(value:n,child:Text('$n'))],onChanged:(n){setState(()=>groupSize=n!);setSheet((){});prefs?.setInt('groupSize',groupSize);})),
+              ListTile(leading:Icon(Icons.dashboard_customize_outlined,color:gold),title:const Text('Editar início'),onTap:(){Navigator.pop(ctx);_layout();}),
+              if(!demo)ListTile(leading:Icon(Icons.widgets,color:gold),title:const Text('Editar widgets'),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_pinWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
+
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,

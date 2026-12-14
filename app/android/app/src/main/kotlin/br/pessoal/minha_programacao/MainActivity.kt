@@ -33,6 +33,7 @@ import kotlin.math.min
  * sem login e sem servidor, só a permissão "Agenda" do próprio Android.
  */
 class MainActivity : FlutterActivity() {
+    private var writeResult: MethodChannel.Result? = null
     private val calReq = 4021
     private val notifReq = 4022
     private val pickReq = 4031
@@ -47,6 +48,28 @@ class MainActivity : FlutterActivity() {
             try {
                 when (call.method) {
                     // --- agenda ---
+                    "writePermission" -> {
+                        if (checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED)
+                            result.success(true)
+                        else if (writeResult != null) result.success(false)
+                        else {
+                            writeResult = result
+                            requestPermissions(arrayOf(Manifest.permission.WRITE_CALENDAR), 4032)
+                        }
+                    }
+                    "saveEvent" -> background(result) { CalendarWriter.save(this, call) }
+                    "widgetIds" -> result.success(AppWidgetManager.getInstance(this)
+                        .getAppWidgetIds(ComponentName(this, AgendaWidget::class.java)).toList())
+                    "widgetStyle" -> {
+                        val key = "widget." + call.argument<Number>("id")!!.toInt()
+                        val prefs = CalendarReader.prefs(this)
+                        val value = call.argument<String>("value")
+                        if (value != null) prefs.edit().putString(key, value).apply()
+                        background(result) {
+                            if (value != null) AgendaWidget.updateAll(this)
+                            prefs.getString(key, "{}")
+                        }
+                    }
                     "status" -> result.success(status())
                     "request" -> requestCalendar(result)
                     "openSettings" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))); result.success(true) }
@@ -66,9 +89,10 @@ class MainActivity : FlutterActivity() {
                             CalendarReader.events(this, from, to).map { it.toMap() }
                         }
                     }
-                    "openEvent" -> {
+                    "openEvent", "editEvent" -> {
                         val id = call.argument<Number>("id")!!.toLong()
-                        startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
+                        val action = if (call.method == "editEvent") Intent.ACTION_EDIT else Intent.ACTION_VIEW
+                        startActivity(Intent(action, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
                             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.argument<Number>("begin")!!.toLong())
                             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, call.argument<Number>("end")!!.toLong()))
                         result.success(true)
@@ -217,6 +241,10 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
+            4032 -> {
+                writeResult?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+                writeResult = null
+            }
             calReq -> {
                 calResult?.success(status()); calResult = null
                 AgendaWidget.updateAll(this)

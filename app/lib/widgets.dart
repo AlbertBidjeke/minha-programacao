@@ -28,9 +28,10 @@ TextStyle hand(double size, {Color? color}) => GoogleFonts.caveat(fontSize: size
 
 class Background extends StatelessWidget {
   final Widget child;
-  const Background({super.key, required this.child});
+  final Color? fill;
+  const Background({super.key,this.fill, required this.child});
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) => fill!=null ? ColoredBox(color:fill!,child:child):DecoratedBox(
     decoration: BoxDecoration(
       gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: th.bg, stops: const [0, .35, 1]),
     ),
@@ -66,7 +67,7 @@ class Panel extends StatelessWidget {
       border: Border.all(color: goldSoft, width: 1.5),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: child,
+    child: Material(type: MaterialType.transparency, child: child),
   );
 }
 
@@ -77,7 +78,8 @@ class Header extends StatelessWidget {
   final DateTime start;
   final String tagline;
   final VoidCallback onPrev, onNext, onToday, onMenu, onShare;
-  const Header({super.key, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
+  final VoidCallback? onSearch;
+  const Header({super.key, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +122,7 @@ class Header extends StatelessWidget {
             ),
             _RoundBtn(icon: Icons.share, onTap: onShare, label: 'Compartilhar como imagem'),
             const SizedBox(width: 8),
-            _RoundBtn(icon: Icons.more_horiz, onTap: onMenu, label: 'Menu'),
+            _RoundBtn(icon: onSearch == null ? Icons.more_horiz : Icons.search, onTap: onSearch ?? onMenu, label: onSearch == null ? 'Menu' : 'Buscar compromissos'),
           ],
         ),
         const SizedBox(height: 14),
@@ -246,7 +248,8 @@ class MonthPanel extends StatelessWidget {
   final DateTime month;
   final Map<String, List<CalEvent>> byDay;
   final void Function(DateTime) onTapDay;
-  const MonthPanel({super.key, required this.month, required this.byDay, required this.onTapDay});
+  final void Function(CalEvent,DateTime)? onMove;
+  const MonthPanel({super.key,this.onMove, required this.month, required this.byDay, required this.onTapDay});
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +272,7 @@ class MonthPanel extends StatelessWidget {
       final isToday = sameDay(d, t);
       final has = evs.isNotEmpty;
       final c = has ? evs.first.color : null;
-      return GestureDetector(
+      final tile = GestureDetector(
         onTap: has ? () => onTapDay(d) : null,
         child: Container(
           decoration: BoxDecoration(border: border),
@@ -314,6 +317,21 @@ class MonthPanel extends StatelessWidget {
           ),
         ),
       );
+      if(onMove==null)return tile;
+      return DragTarget<List<CalEvent>>(
+        onAcceptWithDetails:(details)async{
+          final list=details.data;
+          final e=list.length==1?list.first:await showModalBottomSheet<CalEvent>(context:context,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+            const ListTile(title:Text('Qual compromisso mover?')),
+            for(final item in list)ListTile(title:Text(item.title),subtitle:Text(item.dateLabel().$2),onTap:()=>Navigator.pop(ctx,item))
+          ])));
+          if(e!=null&&context.mounted)onMove!(e,d);
+        },
+        builder:(ctx,candidates,rejected){
+          if(candidates.isNotEmpty)return ColoredBox(color:gold,child:Center(child:Text('${d.day}',style:TextStyle(color:onAccent))));
+          if(!has)return tile;
+          return LongPressDraggable<List<CalEvent>>(data:evs,feedback:Material(color:Colors.transparent,child:CircleAvatar(backgroundColor:gold,foregroundColor:onAccent,child:Text('${d.day}'))),child:tile);
+        });
     }
 
     return Panel(
@@ -388,6 +406,10 @@ class EventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (main, dw) = e.dateLabel();
+    if(e.appearance.compact){
+      return Material(color:Color.lerp(Colors.white,e.color,.28),borderRadius:BorderRadius.circular(12),child:ListTile(
+      dense:true,onTap:onTap,leading:Icon(e.appearance.favorite?Icons.star:e.type.icon,color:ink),title:Text(e.title,style:const TextStyle(color:ink)),subtitle:Text('$main · $dw',style:const TextStyle(color:ink))));
+    }
     final t = e.type;
     final m = RegExp(r'^(.+?)\s*[–-]\s*(.+)$').firstMatch(e.title);
     const base = TextStyle(fontSize: 15.5, color: ink, height: 1.4);
@@ -454,7 +476,7 @@ class EventCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(width: 40, child: Icon(t.icon, size: 30, color: Color.lerp(e.color, Colors.black, .35))),
+                      SizedBox(width: 40, child: Icon(e.appearance.favorite?Icons.star:t.icon, size: 30, color: Color.lerp(e.color, Colors.black, .35))),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Align(

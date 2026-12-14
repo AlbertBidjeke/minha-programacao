@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Última leitura'), findsOneWidget);
     expect(find.byType(HeroCard), findsOneWidget);
-    await tester.tap(find.byTooltip('Menu'));
+    await tester.tap(find.text('Ajustes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Notificações desativadas no Android'));
     await tester.pumpAndSettle();
