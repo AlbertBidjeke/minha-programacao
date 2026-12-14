@@ -88,6 +88,8 @@ Future<void> start(
         return 'granted';
       case 'writePermission':
         return true;
+      case 'shiftEvents':
+        return (c.arguments['rows'] as List).length;
       case 'saveEvent':
         return 42;
       case 'calendars':

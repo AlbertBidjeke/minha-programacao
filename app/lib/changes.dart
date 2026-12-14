@@ -13,6 +13,7 @@ extension _Writes on _HomeState {
     CalEvent? event,
     DateTime? date,
     bool copy = false,
+    Draft? seed,
   }) async {
     if (demo) {
       _toast('Saia do exemplo para alterar a agenda.');
@@ -38,16 +39,18 @@ extension _Writes on _HomeState {
       d.day,
       sameDay(d, today()) ? now.hour + 1 : 9,
     );
-    final initial = source == null
-        ? Draft(
-            choices.first['id'],
-            '',
-            '',
-            begin,
-            begin.add(const Duration(hours: 1)),
-            false,
-          )
-        : Draft.fromEvent(source);
+    final initial =
+        seed ??
+        (source == null
+            ? Draft(
+                choices.first['id'],
+                '',
+                '',
+                begin,
+                begin.add(const Duration(hours: 1)),
+                false,
+              )
+            : Draft.fromEvent(source));
     final result = await Navigator.push<Draft>(
       context,
       MaterialPageRoute(
@@ -162,6 +165,16 @@ extension _Writes on _HomeState {
         ...?basis,
       });
       if (!mounted || id == null) return;
+      if (source != null && !undo && local['historyOn'] == true) {
+        final past = _list('history');
+        past.insert(0, {
+          'removed': remove,
+          'when': DateTime.now().millisecondsSinceEpoch,
+          ...Draft.fromEvent(source).fields,
+        });
+        local['history'] = past.take(30).toList();
+        _persist();
+      }
       if (!undo && !remove && source != null) {
         final bar = ScaffoldMessenger.of(context);
         bar.clearSnackBars();

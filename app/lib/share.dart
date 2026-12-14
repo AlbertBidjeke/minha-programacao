@@ -215,7 +215,7 @@ class _SharePageState extends State<SharePage> {
         ),
       );
 
-  Future<void> _share() async {
+  Future<void> _share({bool pdf = false}) async {
     setState(() => busy = true);
     try {
       await Future.delayed(const Duration(milliseconds: 50));
@@ -223,7 +223,9 @@ class _SharePageState extends State<SharePage> {
           boundary.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final img = await ro.toImage(pixelRatio: look.vertical ? 1.0 : 1.6);
       final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      img.dispose();
       await widget.channel.invokeMethod('shareImage', {
+        'pdf': pdf,
         'png': data!.buffer.asUint8List(),
       });
     } catch (_) {
@@ -307,6 +309,11 @@ class _SharePageState extends State<SharePage> {
         foregroundColor: fg,
         title: const Text('Compartilhar'),
         actions: [
+          IconButton(
+            tooltip: 'Compartilhar PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: busy ? null : () => _share(pdf: true),
+          ),
           IconButton(
             tooltip: 'Editar imagem',
             icon: const Icon(Icons.tune),

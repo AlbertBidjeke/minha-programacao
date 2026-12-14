@@ -23,6 +23,8 @@ class AppTheme {
 }
 
 const themes = <AppTheme>[
+ AppTheme(id:'ink',name:'Alto contraste',dark:true,bg:[Colors.black,Colors.black,Colors.black],glow:Colors.transparent,panel:Color(0xff101010),accent:Color(0xff7fffea),onAccent:Colors.black,fg:Colors.white,fgSoft:Color(0xffeeeeee)),
+ AppTheme(id:'lavanda',name:'Lavanda',dark:false,bg:[Color(0xfffbfaff),Color(0xfff1ebff),Color(0xffe8e5ff)],glow:Color(0x446352ff),panel:Colors.white,accent:Color(0xff5739ad),onAccent:Colors.white,fg:Color(0xff241839),fgSoft:Color(0xff594977)),
   AppTheme(id: 'sunset', name: 'Pôr do sol', dark: true,
       bg: [Color(0xFF1A1D2A), Color(0xFF0B1220), Color(0xFF0A0F1A)], glow: Color(0x66FF8C3C),
       panel: Color(0xE60D1420), accent: Color(0xFFD8B25C), onAccent: Color(0xFF1A1405),
@@ -60,7 +62,7 @@ class Look {
   bool showHero = true, showLegend = true, showSummary = true, showPhrases = true;
   bool vertical = false; // formato da imagem: paisagem ou vertical (Status / Stories)
 
-  AppTheme get theme => themes.firstWhere((t) => t.id == themeId, orElse: () => themes.first);
+  AppTheme get theme => themes.firstWhere((t) => t.id == themeId, orElse: () => themes.firstWhere((t)=>t.id=="sunset"));
 
   void load(SharedPreferences p) {
     themeId = p.getString('theme') ?? themeId;

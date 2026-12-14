@@ -1,0 +1,82 @@
+# Minha Programação 1.7.0
+
+Abra **Agenda → Minha rotina**. No Início, o mesmo botão aparece junto dos atalhos. Deslize a barra de atalhos para ver **Criar por texto** e **Viagens**. Antes de testar uma alteração na agenda sincronizada, crie um evento de teste.
+
+## Personalize o app
+
+| Ideia | Onde experimentar |
+|---|---|
+| 01 | Em Ajustes → Editar início, arraste e oculte blocos. Em Ajustes escolha quantos itens mostrar por lista. |
+| 02 | Em Ajustes → Personalizar o visual, escolha entre sete temas, incluindo Lavanda e Alto contraste. |
+| 03 | Toque no evento e em Personalizar cartão para dar um apelido, ocultar o local ou marcar como favorito. |
+| 04 | Em Minha rotina, escolha a aba Agenda completa, apenas o mês ou apenas a lista. |
+| 05 | Ative ou desative os gestos de trocar de mês e arrastar eventos. |
+| 06 | Salve o perfil atual com um nome. Para criar outro, altere o tema, as agendas visíveis, os blocos ou os gestos e salve novamente. Toque em um perfil para aplicá-lo. |
+
+## Crie e edite compromissos
+
+| Ideia | Como usar |
+|---|---|
+| 07 | Use Novo evento ou Editar aqui. Revise antes de salvar. Use o editor do celular para recorrências e convidados. |
+| 08 | Na grade de meses, segure um dia com evento e solte sobre a nova data. Confira a mudança. |
+| 09 | Duplicar evento abre uma cópia dos dados básicos para edição. |
+| 10 | No formulário, escolha um modelo ou salve um novo para reutilizar neste celular. |
+| 11 | Minha rotina → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |
+| 12 | Em Personalizar cartão, crie uma categoria com nome, cor e ícone. |
+| 13 | No evento, abra Tarefas, anexos e despesas para criar e marcar tarefas. |
+| 14 | Vincule um arquivo pelo seletor do Android. É uma referência local. Mover ou apagar o arquivo pode invalidá-la. |
+| 15 | Ative Histórico e lixeira antes de editar. Guarda até 30 versões locais. Recuperar abre uma cópia com nome, local e horários. Não recupera convites, anexos, lembretes ou o identificador antigo. |
+| 16 | Em Criar por texto, experimente “Consulta amanhã às 14h por 45 min em Recife” ou “Almoço 20/12 às 12:30”. O formato aceita hoje, amanhã ou data numérica e exige horário. |
+
+## Planeje os próximos dias
+
+| Ideia | Como usar |
+|---|---|
+| 17 | Confira os conflitos no Início e durante a edição. A verificação usa os eventos carregados e visíveis. |
+| 18 | Resumo → Encontrar uma pausa filtra dias livres e finais de semana no período. |
+| 19 | Minha rotina → Planejar semana propõe o primeiro horário livre de cada um dos próximos sete dias. Toque numa sugestão para revisá-la. |
+| 20 | Abra Regras para definir janela diária, duração e dias úteis. |
+| 21 | A margem fixa de deslocamento reserva tempo antes e depois da sugestão. Não usa trânsito em tempo real. |
+| 22 | Escolha o limite de horas para sinalizar sobrecarga. Horários simultâneos contam uma vez. Um evento de dia inteiro ocupa o dia. |
+| 23 | Em Tarefas, anexos e despesas, escolha a prioridade. Os itens de alta prioridade aparecem no planejamento. |
+
+## Organize uma viagem
+
+| Ideia | Como usar |
+|---|---|
+| 24 | Minha rotina → Minhas viagens reúne os eventos de viagem dos meses exibidos. |
+| 25 | Com o local preenchido, Mapa abre o aplicativo de mapas do celular. |
+| 26 | Cada roteiro informa o intervalo de dias fora, contando as datas inicial e final. |
+| 27 | Em Organizar, lance despesas em reais. Os gastos são locais e somados por série em cada roteiro. |
+| 28 | Previsão na web abre uma busca no Google com o local do evento. Só toque se quiser enviar esse local ao serviço. |
+| 29 | Eventos de viagem sobrepostos ou em dias consecutivos formam um roteiro automaticamente. |
+
+## Escolha os widgets
+
+Em **Ajustes → Editar widgets**, selecione uma instância. A atualização depende do Android e pode demorar. Os widgets usam os dados originais das agendas visíveis. Use a opção de privacidade para ocultar nomes e locais.
+
+| Ideia | Modo |
+|---|---|
+| 30 | Próximo destaca um compromisso em andamento ou o próximo. |
+| 31 | Semana mostra os compromissos restantes até domingo. |
+| 32 | Mês mostra a grade quando há espaço. Amplie o widget para ver os dias ocupados em destaque. Em tamanhos menores, aparece uma lista. |
+| 33 | Viagens reconhece termos como voo, viagem e auditoria no título ou na descrição original. |
+| 34 | Contagem indica dias ou uma estimativa de minutos até o próximo evento. Não é um cronômetro em tempo real. |
+| 35 | Dias livres procura datas livres nos próximos 30 dias. |
+| 36 | Personalize limite de itens, cores, opacidade, agenda e privacidade separadamente por widget. |
+| 37 | Automático prioriza a viagem do dia, os compromissos de hoje e, em seguida, o próximo evento. |
+
+## Avisos e compartilhamento
+
+| Ideia | Como usar |
+|---|---|
+| 38 | Minha rotina → Avisos inteligentes oferece lembretes para todos os eventos com hora ou para viagens, reuniões e consultas reconhecidas pelo texto original. Escolha 30, 60 ou 120 minutos. |
+| 39 | Ative o resumo diário a partir das 8h. O Android faz verificações periódicas e pode atrasar ou suprimir avisos. |
+| 40 | Os alertas de mudança comparam título, local e horário da próxima ocorrência conhecida de cada evento nos próximos 30 dias. Não detectam exclusões. |
+| 41 | Toque em Abrir app ou Ver na agenda nos lembretes individuais. |
+| 42 | Ative o silêncio das 22h às 7h para os avisos do app. |
+| 43 | Agenda a dois cruza duas agendas já sincronizadas e visíveis. Não cria uma conta compartilhada nem envia convites. |
+| 44 | Compartilhar → Editar imagem permite selecionar quais eventos incluir. |
+| 45 | Ajuste título, fundo, orientação e posição dos elementos e confira a prévia. |
+| 46 | Só disponibilidade oculta os dados dos eventos. Confira também as frases e o título digitados manualmente. |
+| 47 | Toque no ícone PDF para compartilhar uma página com a imagem da prévia. |

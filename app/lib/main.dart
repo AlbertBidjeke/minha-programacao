@@ -14,7 +14,9 @@ import 'update.dart';
 import 'look.dart';
 import 'customize.dart';
 
+import 'routine.dart';
 part 'changes.dart';
+part 'studio.dart';
 
 const _ch = MethodChannel('agenda/calendar');
 
@@ -71,6 +73,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool _writing = false;
   List<String> homeOrder=initialOrder;
   int groupSize=4;
+ String view='Completa';
+ bool swipe=true, drag=true;
+ Map<String,dynamic> local={};
 
   Future<void> _layout()async{
     final order=await organize(context,homeOrder);
@@ -157,6 +162,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     prefs = await SharedPreferences.getInstance();
     hidden = (prefs!.getStringList('hidden') ?? []).map(int.parse).toSet();
     look.load(prefs!);
+ try{local=jsonDecode(prefs!.getString('studio')??'{}');} on FormatException {local={};}
+ view=local['view']??view;
+ drag=local['drag']??true;
+ swipe=local['swipe']??true;
     groupSize=prefs!.getInt('groupSize')??4;
     homeOrder=prefs!.getStringList('homeOrder')??initialOrder;
     customCategories.clear();
@@ -471,6 +480,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (!demo) ...[
             ListTile(leading:Icon(Icons.edit_outlined,color:gold),title:const Text('Editar aqui'),subtitle:const Text('Eventos individuais sem convidados'),onTap:(){Navigator.pop(ctx);_edit(event:e);}),
             ListTile(leading:Icon(Icons.copy,color:gold),title:const Text('Duplicar evento'),onTap:(){Navigator.pop(ctx);_edit(event:e,copy:true);}),
+            ListTile(leading:const Icon(Icons.checklist),title:const Text('Tarefas, anexos e despesas'),subtitle:Text('Prioridade · ${_extra(e)['priority']??"Normal"}'),onTap:(){Navigator.pop(ctx);_details(e);}),
             ListTile(leading: Icon(Icons.palette_outlined, color: gold),
               title: const Text('Personalizar cartão'),
               subtitle: const Text('Categoria e cor neste app'),
@@ -767,11 +777,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (upd != null) _updateCard(),
                 if (tab == 0) ...[
                   if(noGoogle)_noGoogleTip(),
+                  if(!demo&&!homeOrder.contains('links'))_tools(),
                   for(final section in homeOrder)
                     switch(section){
                       'next' when next!=null&&look.showHero=>Padding(padding:const EdgeInsets.only(bottom:18),child:HeroCard(e:next,onTap:()=>_cardOptions(next),reference:anchor)),
                       'week' when covered=>Padding(padding:const EdgeInsets.only(bottom:16),child:WeekView(anchor:anchor,selected:selectedDay,events:evs,onSelect:(i)=>setState(()=>selectedDay=i),onOpen:_cardOptions)),
-                      'links'=>_shortcuts(),
+                      'links'=>Column(children:[if(!demo)_tools(),_shortcuts()]),
                       'new' when !demo&&newIds.isNotEmpty=>_newCard(evs),
                       'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite).toList()),
                       'conflicts'=>_group('Horários sobrepostos',conflicts.toList()),
@@ -782,22 +793,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   TextButton.icon(onPressed:_layout,icon:const Icon(Icons.dashboard_customize_outlined),label:const Text('Editar início')),
                 ],
                 if (covered && tab == 1) ...[
-                  if(!demo) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Segure um dia com evento e arraste para mudar a data.')),
+                  if(!demo)_tools(),
+                  if(view!='Lista')...[
+                  if(!demo&&drag) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Segure um dia com evento e arraste para mudar a data.')),
                   GestureDetector(
-                    onHorizontalDragEnd: (d) {
+                    onHorizontalDragEnd: !swipe?null:(d) {
                       final v = d.primaryVelocity ?? 0;
                       if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
                     },
                     child: Column(children: [
-                      MonthPanel(month: m1, byDay: byDay, onMove: demo?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
+                      MonthPanel(month: m1, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       if (look.months == 2) ...[
                         const SizedBox(height: 14),
-                        MonthPanel(month: m2, byDay: byDay, onMove: demo?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
+                        MonthPanel(month: m2, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       ],
                     ]),
                   ),
                   const SizedBox(height: 14),
-                  TimelinePanel(
+ ],
+                  if(view!='Mês') TimelinePanel(
                     events: inRange, photos: photos, newIds: demo ? const {} : newIds,
                     onTap: _cardOptions,
                   ),
@@ -974,7 +988,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Crie os eventos no Google Agenda, como sempre. O app mostra sozinho:\n\n'
+                      'Crie os eventos aqui ou na agenda do celular. O app mostra sozinho:\n\n'
                       '✈️  Viagem: use "Viagem" ou "Auditoria" no nome\n'
                       '🛏️  Folga: "Folga", "Férias" ou "Feriado"\n'
                       '🎓  Formatura   💍  Casamento   🎂  Aniversário\n'
