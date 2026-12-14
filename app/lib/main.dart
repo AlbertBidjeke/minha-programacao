@@ -21,6 +21,8 @@ import 'overview.dart';
 import 'weather.dart';
 part 'changes.dart';
 part 'daily.dart';
+part 'meu_dia.dart';
+part 'widget_bridge.dart';
 part 'studio.dart';
 part 'batch_editor.dart';
 part 'trip_details.dart';
@@ -282,6 +284,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
 
     // Os avisos podem falhar mesmo quando a agenda foi lida corretamente.
+    try {
+      if(_assignTaskIds())await prefs?.setString('studio',jsonEncode(local));
+      await _applyTaskChanges();
+      if(!current())return;
+      await _handleWidget();
+    }catch(_){if(current())_toast('Não foi possível sincronizar o widget.');}
+    if(!current())return;
     _syncAppearance();
     try {
       final w = await _ch.invokeMapMethod<String, dynamic>('weeklyStatus');
@@ -477,8 +486,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  String? lastWidgetData;
   void _syncAppearance(){
-    _ch.invokeMethod('setHidden', {'ids':hidden.map((e)=>'$e').toList(),'styles':jsonEncode({for(final pair in styles.entries)pair.key:{'category':pair.value.category??'', 'hide':pair.value.hideLocation,'name':pair.value.alias}})}).catchError((_){_toast('Não foi possível atualizar os widgets.');return null;});
+    lastWidgetData=_dailyData;
+    _ch.invokeMethod('setHidden', {'daily':lastWidgetData,'ids':hidden.map((e)=>'$e').toList(),'styles':jsonEncode({for(final pair in styles.entries)pair.key:{'category':pair.value.category??'', 'hide':pair.value.hideLocation,'name':pair.value.alias}})}).catchError((_){lastWidgetData=null;_toast('Não foi possível atualizar os widgets.');return null;});
   }
   Future<void> _style(CalEvent e) async {
     final result = await chooseStyle(context, e, styles[e.styleKey] ?? const EventStyle(),()async{
@@ -567,9 +578,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   /* ----- widget e resumo da semana ----- */
-  Future<void> _pinWidget() async {
+  Future<void> _pinWidget([String mode='day']) async {
     prefs?.setBool('tipWidget', true);
-    final ok = await _ch.invokeMethod<bool>('pinWidget').catchError((_) => false) ?? false;
+    final ok = await _ch.invokeMethod<bool>('pinWidget',{'mode':mode}).catchError((_) => false) ?? false;
     if (!mounted) return;
     setState(() {});
     if (!ok) {
@@ -617,13 +628,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _ch.invokeMethod('clearNew').catchError((_) => null);
     setState(() => newIds = {});
   }
-
-  Widget _emptyAgenda()=>Padding(padding:const EdgeInsets.only(bottom:16),child:Panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   Icon(Icons.event_available_outlined,color:gold,size:30),const SizedBox(height:10),
-   Text('Nenhum compromisso à frente',style:serif(23)),const SizedBox(height:6),
-   Text('As agendas visíveis estão livres no período carregado.',style:TextStyle(color:fgSoft)),
-   TextButton(onPressed:_menu,child:const Text('Escolher agendas'))
-  ])));
 
   Widget _newCard(List<CalEvent> evs) {
     final now = DateTime.now();
@@ -706,7 +710,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (prefs!.getBool('tipWidget') != true) {
       return _tip(icon: Icons.widgets_outlined, title: 'Sua agenda na tela inicial',
           text: 'Veja os próximos compromissos direto na tela do celular, sem precisar abrir o app.',
-          action: 'Colocar na tela inicial', onAction: _pinWidget,
+          action: 'Colocar na tela inicial', onAction: _chooseWidget,
           onLater: () { prefs!.setBool('tipWidget', true); setState(() {}); });
     }
     if (!weekly && prefs!.getBool('tipWeekly') != true) {
@@ -750,10 +754,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         backgroundColor: th.panelSolid, indicatorColor: gold.withValues(alpha: .23),
         height: 72,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Hoje'),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Agenda'),
-          NavigationDestination(icon: Icon(Icons.luggage_outlined), selectedIcon:Icon(Icons.luggage),label:'Viagens'),
-          NavigationDestination(icon: Icon(Icons.insights), label: 'Resumo'),
+          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Hoje'),
+          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendário'),
+          NavigationDestination(icon: Icon(Icons.layers_outlined), selectedIcon:Icon(Icons.layers),label:'Rotina'),
         ],
       ),
       body: Background(
@@ -768,46 +771,35 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               padding: EdgeInsets.fromLTRB(14, 10, 14, 30 + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (tab == 0)
-                  Row(children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children:[Expanded(child:Text('${dsem[anchor.weekday - 1].toUpperCase()}  ·  ${anchor.day} DE ${meses[anchor.month - 1].toUpperCase()}',
-                          style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2))),
-                       if(!demo&&!syncFailed&&!syncing)IconButton(tooltip:'Atualizar agenda',onPressed:_check,icon:Icon(Icons.refresh,size:18,color:fgSoft),padding:EdgeInsets.zero,constraints:const BoxConstraints.tightFor(width:34,height:34),style:IconButton.styleFrom(tapTargetSize:MaterialTapTargetSize.shrinkWrap))
-                       ]),
-                      Text(look.title, style: serif(28),maxLines:2,overflow:TextOverflow.ellipsis),
-                    ])),
-                    IconButton(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
-                    IconButton(tooltip: 'Buscar compromissos', onPressed: _search, icon: Icon(Icons.search, color: fg)),
-                    IconButton(tooltip:'Ajustes',onPressed:_menu,icon:Icon(Icons.settings_outlined,color:fg)),
-                  ])
+                  _greetingBar(now)
                 else
-                  Header(start: start, heading:const ["Hoje","Agenda","Viagens","Resumo"][tab],compact:tab==1&&agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
+                  Header(start: start, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==1&&agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (tab == 0 && !demo)
-                  HomeMuseBar(open:_openMuse,create:_newEvent),
+                  HomeMuseBar(open:_openMuse),
                 if (!demo && (syncFailed || syncing))
                   SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
                 if (upd != null) _updateCard(),
                 if (tab == 0) ...[
-                  if(!demo&&next==null&&covered&&!syncFailed)_emptyAgenda(),
-                  if(noGoogle)_noGoogleTip(),
-
-                  for(final section in homeOrder)
+                  if(covered)...[
+                   if(homeOrder.contains('week'))_strip(evs,anchor),
+                   _todayList(evs,anchor,now),
+                   if(!demo&&newIds.isNotEmpty&&homeOrder.contains('new'))_newCard(evs),
+                   if(selectedDay==0&&next!=null&&look.showHero&&homeOrder.contains('next')&&!next.covers(anchor)&&!next.covers(plusDays(anchor,1)))
+                     HeroCard(remaining:countdown(next,now),e:next,onTap:()=>_cardOptions(next),reference:anchor),
+                   for(final section in homeOrder)
                     switch(section){
-                      'next' when next!=null&&look.showHero=>Padding(padding:const EdgeInsets.only(bottom:18),child:HeroCard(remaining:countdown(next,now),e:next,onTap:()=>_cardOptions(next),reference:anchor)),
-                      'week' when covered=>_homeWeek(evs,anchor,now,next),
                       'links' when !demo=>_routineLink(),
-                      'new' when !demo&&newIds.isNotEmpty=>_newCard(evs),
-                      'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite).toList()),
-                      'conflicts'=>_group('Horários sobrepostos',conflicts),
-                      'trips'=>_group('Próximas viagens',upcoming.where((e)=>e.type.key=='travel'&&daysBetween(anchor,e.startDay)<=30&&e.id!=next?.id).take(1).toList()),
+                      'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite&&!e.covers(plusDays(anchor,selectedDay))).toList()),
+                      'conflicts'=>_group('Horários sobrepostos',conflicts.where((e)=>!e.covers(plusDays(anchor,selectedDay))).toList()),
+                      'trips'=>_group('Próximas viagens',upcoming.where((e)=>e.type.key=='travel'&&!e.covers(plusDays(anchor,selectedDay))&&daysBetween(anchor,e.startDay)<=30&&e.id!=next?.id).take(1).toList()),
                       'tips' when !demo&&lastSync!=null=>_currentTip()??const SizedBox.shrink(),
                       _=>const SizedBox.shrink(),
                     },
-                  if(!demo && homeOrder.isEmpty) _routineLink(),
-                  if(!demo&&covered&&!syncFailed)_tomorrow(evs,anchor),
 
+                   if(noGoogle)_noGoogleTip(),
+                  ],
                 ],
                 if (tab != 0 && !demo && !covered && syncFailed) const Text('Não foi possível carregar o período. Tente atualizar a agenda.'),
                 if (covered && tab == 1) ...[
@@ -840,8 +832,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ],
                 ],
                 ],
-                if(covered&&tab==2)..._tripContent(context,(fn){setState(fn);_persist();}),
-                if (covered && tab == 3) ...[
+                if(tab==2)...[
+                  if(!demo)..._routineItems(),
+                  if(demo)..._tripContent(context,(fn)=>setState(fn)),
+                  if(covered)ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
                   if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
                   if (look.showSummary) ...[
                     const SizedBox(height: 14),
@@ -855,6 +849,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
                         title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
                   ])),
+                  ]),
                 ],
               ],
             ),
@@ -916,7 +911,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
               const Text('Ajustes', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
               ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.palette_outlined,color:gold),title:const Text('Personalização'),subtitle:const Text('Aparência, Início, gestos e perfis'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);_personalization();}),
-              if(!demo)ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.widgets_outlined,color:gold),title:const Text('Widgets'),trailing:const Icon(Icons.chevron_right),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_pinWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
+              if(!demo)ExpansionTile(tilePadding:EdgeInsets.zero,leading:Icon(Icons.widgets_outlined,color:gold),title:const Text('Widgets'),children:[
+                ListTile(title:const Text('Adicionar widget'),onTap:(){Navigator.pop(ctx);_chooseWidget();}),
+                ListTile(title:const Text('Editar widgets instalados'),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_chooseWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
+                ListTile(title:const Text('Previsão para Bom dia'),subtitle:const Text('Escolha uma cidade para os próximos 16 dias'),onTap:(){Navigator.pop(ctx);_weatherWidget();}),
+              ]),
               if(!demo)_defaultCalendarTile(ctx),
               if (cals.isNotEmpty) ...[
                 ExpansionTile(tilePadding:EdgeInsets.zero,leading:Icon(Icons.calendar_month_outlined,color:gold),title:const Text('Agendas visíveis'),children:[

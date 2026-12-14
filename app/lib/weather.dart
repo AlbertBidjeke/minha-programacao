@@ -75,7 +75,13 @@ Future<List<String>> forecast(
 
 class WeatherPage extends StatefulWidget {
   final DateTime first, last;
-  const WeatherPage({super.key, required this.first, required this.last});
+  final ValueChanged<Map<String, String>>? saveForecast;
+  const WeatherPage({
+    super.key,
+    required this.first,
+    required this.last,
+    this.saveForecast,
+  });
   @override
   State<WeatherPage> createState() => _WeatherState();
 }
@@ -131,7 +137,13 @@ class _WeatherState extends State<WeatherPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Previsão da viagem')),
+    appBar: AppBar(
+      title: Text(
+        widget.saveForecast == null
+            ? 'Previsão da viagem'
+            : 'Previsão do widget',
+      ),
+    ),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -168,6 +180,23 @@ class _WeatherState extends State<WeatherPage> {
               title: Text(label(place)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => load(place),
+            ),
+          if (widget.saveForecast != null && days.isNotEmpty)
+            FilledButton(
+              onPressed: () {
+                final forecast = <String, String>{};
+                for (final line in days) {
+                  final date = line
+                      .substring(0, 10)
+                      .split('/')
+                      .reversed
+                      .join('-');
+                  forecast[date] =
+                      '${status.split(" · ").first} · ${line.split("  ·  ").last.split("\n").first} · Open-Meteo';
+                }
+                widget.saveForecast!(forecast);
+              },
+              child: const Text('Usar no widget Bom dia'),
             ),
           for (final line in days)
             Card(

@@ -34,6 +34,76 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".MuseShortcut" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay"/>
+        <receiver android:name=".TaskToggle" android:exported="false"/>
+        <receiver android:name=".DayWidget" android:exported="false" android:label="Minha agenda">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day"/>
+        </receiver>
+        <receiver android:name=".NextWidget" android:exported="false" android:label="Próximo compromisso">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next"/>
+        </receiver>
+        <receiver android:name=".NowWidget" android:exported="false" android:label="Agora">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now"/>
+        </receiver>
+        <receiver android:name=".UpcomingWidget" android:exported="false" android:label="A seguir">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_upcoming"/>
+        </receiver>
+        <receiver android:name=".WeekWidget" android:exported="false" android:label="Minha semana">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week"/>
+        </receiver>
+        <receiver android:name=".MonthWidget" android:exported="false" android:label="Mês">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month"/>
+        </receiver>
+        <receiver android:name=".TwoWidget" android:exported="false" android:label="Dois meses">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_two"/>
+        </receiver>
+        <receiver android:name=".MuseWidget" android:exported="false" android:label="Abrir o Muse">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_muse"/>
+        </receiver>
+        <receiver android:name=".TomorrowWidget" android:exported="false" android:label="Amanhã">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tomorrow"/>
+        </receiver>
+        <receiver android:name=".SlotWidget" android:exported="false" android:label="Tempo livre">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_slot"/>
+        </receiver>
+        <receiver android:name=".TravelWidget" android:exported="false" android:label="Viagens">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_travel"/>
+        </receiver>
+        <receiver android:name=".TasksWidget" android:exported="false" android:label="Checklist">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks"/>
+        </receiver>
+        <receiver android:name=".PairWidget" android:exported="false" android:label="Nosso tempo">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pair"/>
+        </receiver>
+        <receiver android:name=".SpecialWidget" android:exported="false" android:label="Datas especiais">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_special"/>
+        </receiver>
+        <receiver android:name=".MinimalWidget" android:exported="false" android:label="Agenda minimalista">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_minimal"/>
+        </receiver>
+        <receiver android:name=".MorningWidget" android:exported="false" android:label="Bom dia">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_morning"/>
+        </receiver>
+        <receiver android:name=".TimelineWidget" android:exported="false" android:label="Linha do tempo">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_timeline"/>
+        </receiver>
         <!-- Widget da tela inicial -->
         <receiver android:name=".AgendaWidget" android:exported="false" android:label="Minha Programação">
             <intent-filter>

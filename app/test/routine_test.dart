@@ -1,3 +1,5 @@
+import 'package:minha_programacao/main.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +92,13 @@ void main() {
   });
   Future<void> tap(WidgetTester t, String label) async {
     final item = find.text(label).first;
+    if (find.text(label).evaluate().isEmpty) {
+      await t.scrollUntilVisible(
+        find.text(label),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
     await t.ensureVisible(item);
     await t.pumpAndSettle();
     await t.tap(item);
@@ -98,10 +107,18 @@ void main() {
 
   testWidgets('Início e Agenda sem ajustes ou atalhos duplicados', (t) async {
     await fixture.start(t, h: 1700, width: 330);
-    for (final tab in ['Hoje', 'Agenda']) {
-      await tap(t, tab);
-      expect(find.text('Novo evento'), findsOneWidget);
-      expect(find.text('Minha rotina'), findsOneWidget);
+    for (final tab in ['Hoje', 'Calendário']) {
+      if (tab != 'Hoje') await tap(t, tab);
+      expect(
+        tab == 'Hoje'
+            ? find.byTooltip('Novo evento')
+            : find.text('Novo evento'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Minha rotina'),
+        tab == 'Hoje' ? findsNothing : findsOneWidget,
+      );
       expect(
         find.text('Abrir o Muse'),
         tab == 'Hoje' ? findsOneWidget : findsNothing,
@@ -117,7 +134,7 @@ void main() {
         expect(find.text(label), findsNothing);
       }
     }
-    await tap(t, 'Minha rotina');
+    await tap(t, 'Rotina');
     expect(find.text('Criar por texto'), findsOneWidget);
     expect(find.text('Perfis'), findsNothing);
   });
@@ -154,7 +171,7 @@ void main() {
       ],
     );
     expect(find.text('Acompanhamento'), findsOneWidget);
-    expect(find.byType(HeroCard), findsOneWidget);
+    expect(find.byType(DailyEntry), findsOneWidget);
   });
   testWidgets('Ajustes mantém opções avançadas fechadas até o toque', (
     t,
@@ -176,7 +193,7 @@ void main() {
     t,
   ) async {
     await fixture.start(t);
-    await tap(t, 'Minha rotina');
+    await tap(t, 'Rotina');
     await tap(t, 'Criar por texto');
     await t.enterText(find.byType(TextField), 'Dentista amanhã às 11h');
     await tap(t, 'Continuar');
@@ -201,7 +218,7 @@ void main() {
     expect(data['profiles'].first['view'], 'Lista');
     await t.pageBack();
     await t.pumpAndSettle();
-    await tap(t, 'Agenda');
+    await tap(t, 'Calendário');
     expect(find.byType(MonthPanel), findsNothing);
   });
   for (final page in [
@@ -218,18 +235,15 @@ void main() {
         h: 1200,
         events: [fixture.ev(fixture.now, title: 'Viagem teste')],
       );
-      await tap(t, 'Minha rotina');
+      await tap(t, 'Rotina');
       await tap(t, page);
       expect(find.text(page), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }
   testWidgets('tarefas persistem sem tocar na agenda', (t) async {
-    await fixture.start(
-      t,
-      events: [fixture.ev(fixture.now.add(const Duration(hours: 1)))],
-    );
-    await t.tap(find.byType(HeroCard));
+    await fixture.start(t, events: [fixture.ev(fixture.now)]);
+    await t.tap(find.byType(DailyEntry));
     await t.pumpAndSettle();
     await tap(t, 'Tarefas, anexos e despesas');
     await tap(t, 'Adicionar tarefa');
@@ -256,7 +270,7 @@ void main() {
           ),
         ],
       );
-      await tap(t, 'Minha rotina');
+      await tap(t, 'Rotina');
       await tap(t, 'Editar em lote');
       await tap(t, 'Visita A');
       await tap(t, 'Visita B');

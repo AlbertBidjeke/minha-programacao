@@ -5,8 +5,10 @@ typedef Redraw = void Function(VoidCallback);
 extension _Studio on _HomeState {
   void _persist() {
     local.addAll({'view': view, 'swipe': swipe, 'drag': drag});
+    _assignTaskIds();
     final encoded = jsonEncode(local);
     if (prefs?.getString('studio') != encoded) {
+      if(_dailyData!=lastWidgetData)_syncAppearance();
       prefs
           ?.setString('studio', encoded)
           .then((ok) {
@@ -114,49 +116,52 @@ extension _Studio on _HomeState {
         ),
       );
   Widget _tools() => RoutineActions(studio: _studio, create: _newEvent);
-  void _studio() => _page(
-    'Minha rotina',
-    (c, r) => [
-      _link(Icons.auto_awesome,'Preparar pedido para o Muse','Revisar e copiar horários livres',_prepareMuse),
-      _link(
-        Icons.edit_note,
-        'Criar por texto',
-        'Exemplo: Dentista sexta às 15h',
-        _quick,
-      ),
-      _link(
-        Icons.date_range,
-        'Planejar semana',
-        'Sugestões, prioridades e deslocamentos',
-        _plan,
-      ),
-      _link(
-        Icons.people_outline,
-        'Agenda a dois',
-        'Cruzar horários de duas agendas visíveis',
-        _couple,
-      ),
-      _link(
-        Icons.flight,
-        'Minhas viagens',
-        'Roteiros, dias fora e gastos',
-        _trips,
-      ),
+  void _studio() => _changeTab(2);
+  List<Widget> _routineItems() => [
+    _link(
+      Icons.auto_awesome,
+      'Preparar pedido para o Muse',
+      'Revisar e copiar horários livres',
+      _prepareMuse,
+    ),
+    _link(
+      Icons.edit_note,
+      'Criar por texto',
+      'Exemplo: Dentista sexta às 15h',
+      _quick,
+    ),
+    _link(
+      Icons.date_range,
+      'Planejar semana',
+      'Sugestões, prioridades e deslocamentos',
+      _plan,
+    ),
+    _link(
+      Icons.people_outline,
+      'Agenda a dois',
+      'Cruzar horários de duas agendas visíveis',
+      _couple,
+    ),
+    _link(
+      Icons.flight,
+      'Minhas viagens',
+      'Roteiros, dias fora e gastos',
+      _trips,
+    ),
 
-      _link(
-        Icons.library_add_check_outlined,
-        'Editar em lote',
-        'Datas, favoritos e categorias',
-        _bulk,
-      ),
-      _link(
-        Icons.restore,
-        'Histórico e lixeira',
-        'Recuperar os dados de um evento',
-        _history,
-      ),
-    ],
-  );
+    _link(
+      Icons.library_add_check_outlined,
+      'Editar em lote',
+      'Datas, favoritos e categorias',
+      _bulk,
+    ),
+    _link(
+      Icons.restore,
+      'Histórico e lixeira',
+      'Recuperar os dados de um evento',
+      _history,
+    ),
+  ];
 
   void _personalization() => _page(
     'Personalização',

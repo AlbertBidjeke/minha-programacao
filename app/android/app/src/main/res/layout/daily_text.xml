@@ -1,0 +1,1 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:textSize="14sp" android:textColor="#510A43" android:textStyle="bold"/>
