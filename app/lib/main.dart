@@ -89,10 +89,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
  Map<String,dynamic> local={};
 
   Future<void> _layout()async{
-    final order=await organize(context,homeOrder);
+    final current=homeOrder.where((key)=>key!='next'||look.showHero).toList();
+    final order=await organize(context,current);
     if(order==null||!mounted)return;
     setState(()=>homeOrder=order);
     await prefs?.setStringList('homeOrder',order);
+    if(!look.showHero && order.contains('next')){
+      look.showHero=true;
+      lookUpdated(prefs);
+    }
   }
 
   Widget _group(String title,List<CalEvent> items){
@@ -601,36 +606,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
    Icon(Icons.event_available_outlined,color:gold,size:30),const SizedBox(height:10),
    Text('Nenhum compromisso à frente',style:serif(23)),const SizedBox(height:6),
    Text('As agendas visíveis estão livres no período carregado.',style:TextStyle(color:fgSoft)),
-   Wrap(spacing:8,children:[FilledButton.icon(onPressed:_newEvent,icon:const Icon(Icons.add),label:const Text('Criar compromisso')),TextButton(onPressed:_menu,child:const Text('Escolher agendas'))])
+   TextButton(onPressed:_menu,child:const Text('Escolher agendas'))
   ])));
-  Widget _shortcuts() {
-    Widget btn(IconData icon, String text, VoidCallback onTap) => Expanded(
-          child: Material(
-            color: panelColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: goldSoft, width: 1.5)),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(icon, color: gold, size: 22),
-                  const SizedBox(width: 8),
-                  Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg))),
-                ]),
-              ),
-            ),
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(children: [
-        btn(Icons.auto_awesome, 'Abrir o Muse', _openMuse),
-        const SizedBox(width: 10),
-        btn(Icons.add_circle_outline, 'Novo evento', _newEvent),
-      ]),
-    );
-  }
 
   Widget _newCard(List<CalEvent> evs) {
     final now = DateTime.now();
@@ -798,8 +775,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   for(final section in homeOrder)
                     switch(section){
                       'next' when next!=null&&look.showHero=>Padding(padding:const EdgeInsets.only(bottom:18),child:HeroCard(e:next,onTap:()=>_cardOptions(next),reference:anchor)),
-                      'week' when covered=>Padding(padding:const EdgeInsets.only(bottom:16),child:WeekView(anchor:anchor,selected:selectedDay,events:evs,onSelect:(i)=>setState(()=>selectedDay=i),onOpen:_cardOptions)),
-                      'links'=>Column(children:[if(!demo)_tools(),_shortcuts()]),
+                      'week' when covered=>Padding(padding:const EdgeInsets.only(bottom:16),child:WeekView(anchor:anchor,featuredId:look.showHero&&homeOrder.contains('next')&&homeOrder.indexOf('next')+1==homeOrder.indexOf('week')?next?.id:null,selected:selectedDay,events:evs,onSelect:(i)=>setState(()=>selectedDay=i),onOpen:_cardOptions)),
+                      'links' when !demo=>_tools(),
                       'new' when !demo&&newIds.isNotEmpty=>_newCard(evs),
                       'stars'=>_group('Favoritos',upcoming.where((e)=>e.appearance.favorite).toList()),
                       'conflicts'=>_group('Horários sobrepostos',conflicts),
@@ -807,14 +784,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       'tips' when !demo&&lastSync!=null=>_currentTip()??const SizedBox.shrink(),
                       _=>const SizedBox.shrink(),
                     },
-                  TextButton.icon(onPressed:_layout,icon:const Icon(Icons.dashboard_customize_outlined),label:const Text('Editar início')),
+                  if(!demo && homeOrder.isEmpty) _tools(),
                 ],
                 if (tab == 1 && !demo && !covered && syncFailed) const Text('Não foi possível carregar o período. Tente atualizar a agenda.'),
                 if (covered && tab == 1) ...[
                   if(!demo)_tools(),
-                  if(!demo)Padding(padding:const EdgeInsets.only(bottom:12),child:Wrap(spacing:6,children:[for(final v in ['Completa','Mês','Lista'])ChoiceChip(label:Text(v),selected:v==view,onSelected:(_){view=v;_persist();})])),
                   if(view!='Lista')...[
-                  if(!demo&&drag) const Padding(padding: EdgeInsets.only(bottom:12),child:Text('Toque num dia livre para criar. Segure e arraste para remarcar.')),
                   GestureDetector(
                     onHorizontalDragEnd: !swipe?null:(d) {
                       final v = d.primaryVelocity ?? 0;
@@ -844,7 +819,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   if (look.showSummary) ...[
                     const SizedBox(height: 14),
                     SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
-                  ] else TextButton(onPressed: _openCustomize, child: const Text('Ativar resumo em Personalizar')),
+                  ],
                   const SizedBox(height: 16),
                   Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Dias livres', style: serif(24)),
@@ -911,24 +886,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           child: DraggableScrollableSheet(
             expand: false, initialChildSize: .75, maxChildSize: .95,
             builder: (ctx, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 12, 20, 30), children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: fgFaint, borderRadius: BorderRadius.circular(4)))),
-              const SizedBox(height: 14),
-              const Text('Ajustes', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-              ListTile(title:const Text('Eventos por lista no Início'),subtitle:const Text('Favoritos, conflitos e viagens'),trailing:DropdownButton<int>(value:groupSize,items:[for(final n in [1,2,4,8]) DropdownMenuItem(value:n,child:Text('$n'))],onChanged:(n){setState(()=>groupSize=n!);setSheet((){});prefs?.setInt('groupSize',groupSize);})),
-              ListTile(leading:Icon(Icons.dashboard_customize_outlined,color:gold),title:const Text('Editar início'),onTap:(){Navigator.pop(ctx);_layout();}),
-              if(!demo)ListTile(leading:Icon(Icons.widgets,color:gold),title:const Text('Editar widgets'),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_pinWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
 
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.palette_outlined, color: gold),
-                title: const Text('Personalizar o visual'),
-                subtitle: Text('Cores, 1 ou 2 meses, textos e o que aparece', style: TextStyle(fontSize: 12.5, color: fgSoft)),
-                onTap: () { Navigator.pop(ctx); _openCustomize(); },
-              ),
+              const Text('Ajustes', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.palette_outlined,color:gold),title:const Text('Personalização'),subtitle:const Text('Aparência, Início, gestos e perfis'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);_personalization();}),
+              if(!demo)ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.widgets_outlined,color:gold),title:const Text('Widgets'),trailing:const Icon(Icons.chevron_right),onTap:()async{Navigator.pop(ctx);try{await widgetEditor(context,_ch,cals.where((c)=>!hidden.contains(c['id'])).toList(),_pinWidget);}catch(_){_toast('Não consegui atualizar o widget.');}}),
               if (cals.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                const Text('Agendas que aparecem', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                ExpansionTile(tilePadding:EdgeInsets.zero,leading:Icon(Icons.calendar_month_outlined,color:gold),title:const Text('Agendas visíveis'),children:[
                 for (final c in cals)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -945,9 +908,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       setSheet(() {});
                     },
                   ),
+                ]),
               ],
               if (!demo) ...[
-                const SizedBox(height: 8),
                 if (notificationsBlocked)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -962,6 +925,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       });
                     },
                   ),
+                ExpansionTile(tilePadding:EdgeInsets.zero,leading:Icon(Icons.notifications_outlined,color:gold),title:const Text('Notificações'),children:[
+                ListTile(title:const Text('Avisos inteligentes'),trailing:const Icon(Icons.chevron_right),onTap:(){Navigator.pop(ctx);_alerts();}),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: gold,
@@ -992,22 +957,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   subtitle: const Text('Quando o Muse (ou você) colocar algo na agenda'),
                   onChanged: (v) async { await _setNotifyNew(v); if (ctx.mounted) setSheet(() {}); },
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.widgets_outlined, color: gold),
-                  title: const Text('Colocar a agenda na tela inicial'),
-                  onTap: () { Navigator.pop(ctx); _pinWidget(); },
-                ),
+                ]),
               ],
               const SizedBox(height: 8),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text('Dicas para seus eventos ficarem bonitos', style: TextStyle(fontWeight: FontWeight.w600)),
+                leading:Icon(Icons.help_outline,color:gold),title: Text('Ajuda e dicas', style: TextStyle(fontWeight: FontWeight.w600)),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Crie os eventos aqui ou na agenda do celular. O app mostra sozinho:\n\n'
+                      'Toque num dia livre para criar um evento. Segure e arraste para remarcar. Em Minha rotina, você pode criar por texto e organizar viagens.\n\n'
                       '✈️  Viagem: use "Viagem" ou "Auditoria" no nome\n'
                       '🛏️  Folga: "Folga", "Férias" ou "Feriado"\n'
                       '🎓  Formatura   💍  Casamento   🎂  Aniversário\n'

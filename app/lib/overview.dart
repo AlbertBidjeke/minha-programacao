@@ -6,79 +6,53 @@ import 'planning.dart';
 import 'widgets.dart';
 
 class RoutineActions extends StatelessWidget {
-  final VoidCallback studio, quick, trips;
-  const RoutineActions({
-    super.key,
-    required this.studio,
-    required this.quick,
-    required this.trips,
-  });
+  final VoidCallback studio, create;
+  const RoutineActions({super.key, required this.studio, required this.create});
   @override
-  Widget build(BuildContext context) {
-    Widget button(
-      IconData icon,
-      String text,
-      VoidCallback action,
-      bool primary,
-    ) {
-      final color = primary ? onAccent : fg;
-      return Material(
-        color: primary ? gold : panelColor,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: action,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: primary ? color : gold, size: 22),
-                const SizedBox(height: 6),
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: color,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: LayoutBuilder(
+      builder: (c, box) {
+        final narrow = box.maxWidth < MediaQuery.textScalerOf(c).scale(320);
+        final actions = [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: gold,
+              foregroundColor: onAccent,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
+            onPressed: create,
+            icon: const Icon(Icons.add),
+            label: const Text('Novo evento'),
           ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: fg,
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: studio,
+            icon: const Icon(Icons.calendar_view_week_outlined),
+            label: const Text('Minha rotina'),
+          ),
+        ];
+        if (narrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [actions.first, const SizedBox(height: 8), actions.last],
+          );
+        }
+        return Row(
           children: [
-            Expanded(
-              child: button(
-                Icons.dashboard_customize_outlined,
-                'Minha rotina',
-                studio,
-                true,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: button(Icons.edit_note, 'Criar por texto', quick, false),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              flex: 1,
-              child: button(Icons.luggage_outlined, 'Viagens', trips, false),
-            ),
+            Expanded(child: actions.first),
+            const SizedBox(width: 10),
+            Expanded(child: actions.last),
           ],
-        ),
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
 }
 
 class DayOptions extends StatelessWidget {

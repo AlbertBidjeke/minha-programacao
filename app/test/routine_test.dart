@@ -96,10 +96,67 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('Início e Agenda sem ajustes ou atalhos duplicados', (t) async {
+    await fixture.start(t, h: 1700, width: 330);
+    for (final tab in ['Início', 'Agenda']) {
+      await tap(t, tab);
+      expect(find.text('Novo evento'), findsOneWidget);
+      expect(find.text('Minha rotina'), findsOneWidget);
+      for (final label in [
+        'Editar início',
+        'Criar por texto',
+        'Abrir o Muse',
+        'Completa',
+        'Perfis',
+        'Arrastar para remarcar',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
+    }
+    await tap(t, 'Minha rotina');
+    expect(find.text('Criar por texto'), findsOneWidget);
+    expect(find.text('Perfis'), findsNothing);
+  });
+  testWidgets('o compromisso único de hoje aparece apenas uma vez', (t) async {
+    final end = DateTime(
+      fixture.now.year,
+      fixture.now.month,
+      fixture.now.day + 1,
+    );
+    await fixture.start(
+      t,
+      h: 1500,
+      events: [
+        fixture.ev(
+          fixture.now.subtract(const Duration(minutes: 2)),
+          end: end,
+          title: 'Acompanhamento',
+        ),
+      ],
+    );
+    expect(find.text('Acompanhamento'), findsOneWidget);
+    expect(find.byType(HeroCard), findsOneWidget);
+  });
+  testWidgets('Ajustes mantém opções avançadas fechadas até o toque', (
+    t,
+  ) async {
+    await fixture.start(t, h: 1200);
+    await tap(t, 'Ajustes');
+    expect(find.text('Avisos inteligentes'), findsNothing);
+    expect(find.text('Eventos por lista no Início'), findsNothing);
+    await tap(t, 'Personalização');
+    expect(find.text('Salvar perfil atual'), findsNothing);
+    expect(find.text('Arrastar para remarcar'), findsNothing);
+    await tap(t, 'Aparência');
+    expect(find.text('Frase do topo'), findsNothing);
+    await tap(t, 'Textos');
+    expect(find.text('Frase do topo'), findsOneWidget);
+  });
   testWidgets('criação por texto exige revisão sem escrita automática', (
     t,
   ) async {
     await fixture.start(t);
+    await tap(t, 'Minha rotina');
     await tap(t, 'Criar por texto');
     await t.enterText(find.byType(TextField), 'Dentista amanhã às 11h');
     await tap(t, 'Continuar');
@@ -108,9 +165,12 @@ void main() {
   });
   testWidgets('perfil preserva gestos e muda visual da agenda', (t) async {
     await fixture.start(t, h: 1800);
-    await tap(t, 'Minha rotina');
+    await tap(t, 'Ajustes');
+    await tap(t, 'Personalização');
+    await tap(t, 'Visualização e gestos');
     await tap(t, 'Lista');
     await tap(t, 'Arrastar para remarcar');
+    await tap(t, 'Perfis');
     await tap(t, 'Salvar perfil atual');
     await t.enterText(find.byType(TextField), 'Casa');
     await tap(t, 'Continuar');
@@ -129,7 +189,6 @@ void main() {
     'Minhas viagens',
     'Editar em lote',
     'Histórico e lixeira',
-    'Avisos inteligentes',
   ]) {
     testWidgets('Minha rotina • $page', (t) async {
       await fixture.start(
