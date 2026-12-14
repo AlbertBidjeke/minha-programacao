@@ -765,7 +765,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 else
                   Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
-                if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
+                if (tab == 0 && !demo)
+                  HomeMuseBar(
+                    open: _openMuse,
+                    refresh: syncing || syncFailed ? null : _check,
+                    lastRead: lastSync,
+                  ),
+                if (!demo && (tab != 0 || syncFailed || syncing))
+                  SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
                 if (upd != null) _updateCard(),
                 if (tab == 0) ...[

@@ -158,3 +158,60 @@ class DayOptions extends StatelessWidget {
     );
   }
 }
+
+/// This shortcut stays above the optional home sections, including in saved profiles.
+class HomeMuseBar extends StatelessWidget {
+  final VoidCallback open;
+  final VoidCallback? refresh;
+  final DateTime? lastRead;
+  const HomeMuseBar({
+    super.key,
+    required this.open,
+    required this.refresh,
+    required this.lastRead,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final time = lastRead;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: gold.withValues(alpha: .16),
+                  foregroundColor: th.dark ? gold : fg,
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                icon: const Icon(Icons.auto_awesome, size: 20),
+                label: const Text('Abrir o Muse'),
+                onPressed: open,
+              ),
+            ),
+          ),
+          if (refresh != null) ...[
+            if (time != null &&
+                sameDay(time, today()) &&
+                MediaQuery.textScalerOf(context).scale(14) <= 17 &&
+                MediaQuery.sizeOf(context).width >= 350)
+              Text(
+                'Lida às ${hm(time)}',
+                semanticsLabel: 'Agenda lida às ${hm(time)}',
+                style: TextStyle(fontSize: 13, color: fgSoft),
+              ),
+            IconButton(
+              tooltip: 'Atualizar agenda',
+              onPressed: refresh,
+              icon: Icon(Icons.refresh, color: fgSoft),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

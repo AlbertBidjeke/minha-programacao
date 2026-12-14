@@ -1,4 +1,8 @@
-# Minha Programação 1.8.1
+# Minha Programação
+
+No **Início**, toque em **Abrir o Muse** para abrir o aplicativo externo. O atalho fica abaixo do título mesmo se o bloco de atalhos estiver oculto. Ele não envia o conteúdo da agenda ao Muse.
+
+[Ver a tela com dados de exemplo](docs/inicio-muse.png)
 
 Para começar, toque em **Novo evento** ou em um dia livre na aba **Agenda**. Abra **Minha rotina** para criar por texto, planejar a semana e organizar viagens.
 

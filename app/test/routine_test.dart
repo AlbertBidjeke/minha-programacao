@@ -102,10 +102,14 @@ void main() {
       await tap(t, tab);
       expect(find.text('Novo evento'), findsOneWidget);
       expect(find.text('Minha rotina'), findsOneWidget);
+      expect(
+        find.text('Abrir o Muse'),
+        tab == 'Início' ? findsOneWidget : findsNothing,
+      );
       for (final label in [
         'Editar início',
         'Criar por texto',
-        'Abrir o Muse',
+
         'Completa',
         'Perfis',
         'Arrastar para remarcar',
@@ -116,6 +120,21 @@ void main() {
     await tap(t, 'Minha rotina');
     expect(find.text('Criar por texto'), findsOneWidget);
     expect(find.text('Perfis'), findsNothing);
+  });
+  testWidgets('Muse abre no primeiro toque mesmo com atalhos ocultos', (
+    t,
+  ) async {
+    await fixture.start(t, width: 320, h: 568, homeOrder: ['week']);
+    expect(find.text('Minha rotina'), findsNothing);
+    final muse = find.text('Abrir o Muse').hitTestable();
+    expect(muse, findsOneWidget);
+    await t.tap(muse);
+    await t.pumpAndSettle();
+    expect(
+      fixture.calls.where((c) => c.method == 'openMuse').single.arguments,
+      isNull,
+    );
+    expect(fixture.calls.where((c) => c.method == 'saveEvent'), isEmpty);
   });
   testWidgets('o compromisso único de hoje aparece apenas uma vez', (t) async {
     final end = DateTime(
