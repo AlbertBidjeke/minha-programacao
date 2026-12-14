@@ -27,17 +27,94 @@ extension _Planner on _HomeState {
   );
   void _plan() => _week(false);
   void _couple() => _week(true);
+  Widget _pairGuide(bool needsHelp) {
+    const steps = [
+      (
+        'Compartilhar pelo computador',
+        'No Google Agenda, em “Minhas agendas”, clique nos três pontos ao lado da sua agenda e abra “Configurações e compartilhamento”.',
+      ),
+      (
+        'Enviar o convite',
+        'Adicione o e-mail Google da outra pessoa. Escolha mostrar só os horários livres e ocupados e clique em “Enviar”.',
+      ),
+      (
+        'Aceitar e sincronizar',
+        'Abra o link do e-mail com a conta convidada. No menu do Google Agenda no Android, marque a agenda. Em Configurações, selecione a agenda e ative “Sincronizar”, se disponível.',
+      ),
+      (
+        'Conferir neste celular',
+        'Toque em “Atualizar agendas” e marque uma de cada pessoa. Confira se um horário ocupado ficou fora das sugestões.',
+      ),
+    ];
+    return Material(
+      color: gold.withValues(alpha: .07),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: needsHelp,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(
+          'Como integrar as agendas',
+          style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+        children: [
+          for (final (index, step) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: gold,
+                    foregroundColor: onAccent,
+                    child: Text(
+                      '${index + 1}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          step.$1,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(step.$2, style: TextStyle(color: fg)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _week(bool pair) {
-    final cals = calendars
-        .where((x) => x['visible'] == true && !hidden.contains(x['id']))
-        .toList();
-    final chosen =
-        (local['pair'] as List?)
-            ?.cast<int>()
-            .where((id) => cals.any((c) => c['id'] == id))
-            .toSet() ??
-        cals.take(2).map((x) => x['id'] as int).toSet();
+    bool refreshing = false;
     _page(pair ? 'Agenda a dois' : 'Planejar semana', (c, r) {
+      final cals = calendars
+          .where((x) => x['visible'] == true && !hidden.contains(x['id']))
+          .toList();
+      final chosen = (local['pair'] as List? ?? const [])
+          .whereType<int>()
+          .where((id) => cals.any((cal) => cal['id'] == id))
+          .toSet();
+      final pairReady =
+          chosen.length == 2 && !refreshing && !syncFailed && lastSync != null;
       final now = DateTime.now(), first = dayOnly(now);
       final destinations = plannerCalendars(writable, pair ? chosen : null);
       final source = events
@@ -54,23 +131,67 @@ extension _Planner on _HomeState {
       );
       return [
         if (pair) ...[
-          const Text(
-            'Selecione duas agendas já sincronizadas para encontrar tempo em comum. Nenhum convite é enviado.',
+          _pairGuide(cals.length < 2),
+          const SizedBox(height: 12),
+          Text(
+            'Escolha uma agenda de cada pessoa',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 17,
+              color: fg,
+            ),
+          ),
+          Text(
+            '${chosen.length} de 2 selecionadas',
+            style: TextStyle(color: fgSoft),
           ),
           for (final cal in cals)
             CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(cal['name']),
+              subtitle:
+                  cal['account'] == cal['name'] ||
+                      (cal['account'] ?? '').isEmpty
+                  ? null
+                  : Text(cal['account']),
               value: chosen.contains(cal['id']),
-              onChanged: (v) => r(() {
-                if (v == true) {
-                  chosen.add(cal['id']);
-                } else {
-                  chosen.remove(cal['id']);
-                }
-                local['pair'] = chosen.toList();
-              }),
+              onChanged:
+                  refreshing ||
+                      (chosen.length >= 2 && !chosen.contains(cal['id']))
+                  ? null
+                  : (v) => r(() {
+                      if (v == true) {
+                        chosen.add(cal['id']);
+                      } else {
+                        chosen.remove(cal['id']);
+                      }
+                      local['pair'] = chosen.toList();
+                    }),
             ),
-          if (chosen.length == 2)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: Text(refreshing ? 'Atualizando…' : 'Atualizar agendas'),
+            onPressed: refreshing
+                ? null
+                : () async {
+                    r(() => refreshing = true);
+                    await _check();
+                    if (c.mounted && mounted) r(() => refreshing = false);
+                  },
+          ),
+          if (syncFailed || lastSync == null)
+            const Text(
+              'Confira a permissão de calendário do app e tente atualizar novamente.',
+            )
+          else if (cals.length < 2)
+            const Text(
+              'Falta uma agenda? Confira Ajustes → Agendas visíveis. Alguns celulares não sincronizam apenas livre/ocupado. Verifique no Google Agenda antes de usar as sugestões.',
+            )
+          else if (chosen.length == 2)
+            const Text(
+              'Para trocar, desmarque uma agenda. Salvar um evento grava apenas na agenda escolhida e não convida a outra pessoa.',
+            ),
+          if (pairReady)
             TextButton.icon(
               onPressed: () {
                 r(() => local['pair'] = chosen.toList());
@@ -80,47 +201,48 @@ extension _Planner on _HomeState {
               label: const Text('Adicionar Nosso tempo'),
             ),
         ],
-        ExpansionTile(
-          title: Text('Regras · $length min + $gap min de margem'),
-          children: [
-            _choiceRow('Início', 'from', [6, 8, 9, 10], 9, r, 'h'),
-            _choiceRow('Fim', 'until', [16, 18, 20, 22], 18, r, 'h'),
-            _choiceRow(
-              'Tempo livre',
-              'minutes',
-              [30, 60, 90, 120],
-              60,
-              r,
-              ' min',
-            ),
-            _choiceRow(
-              'Margem para deslocamento',
-              'buffer',
-              [0, 15, 30, 60],
-              15,
-              r,
-              ' min',
-            ),
-            _choiceRow(
-              'Sobrecarga a partir de',
-              'load',
-              [4, 6, 8, 10],
-              8,
-              r,
-              'h',
-            ),
-            SwitchListTile(
-              title: const Text('Apenas dias úteis'),
-              value: local['business'] == true,
-              onChanged: (v) => r(() => local['business'] = v),
-            ),
-          ],
-        ),
+        if (!pair || pairReady)
+          ExpansionTile(
+            title: Text('Regras · $length min + $gap min de margem'),
+            children: [
+              _choiceRow('Início', 'from', [6, 8, 9, 10], 9, r, 'h'),
+              _choiceRow('Fim', 'until', [16, 18, 20, 22], 18, r, 'h'),
+              _choiceRow(
+                'Tempo livre',
+                'minutes',
+                [30, 60, 90, 120],
+                60,
+                r,
+                ' min',
+              ),
+              _choiceRow(
+                'Margem para deslocamento',
+                'buffer',
+                [0, 15, 30, 60],
+                15,
+                r,
+                ' min',
+              ),
+              _choiceRow(
+                'Sobrecarga a partir de',
+                'load',
+                [4, 6, 8, 10],
+                8,
+                r,
+                'h',
+              ),
+              SwitchListTile(
+                title: const Text('Apenas dias úteis'),
+                value: local['business'] == true,
+                onChanged: (v) => r(() => local['business'] = v),
+              ),
+            ],
+          ),
         if (!pair && priority.isNotEmpty)
           _group('Prioridade alta', priority.toList()),
-        if (syncFailed || lastSync == null)
+        if (!pair && (syncFailed || lastSync == null))
           const Text("Atualize a agenda antes de planejar.")
-        else if (!pair || chosen.length == 2) ...[
+        else if (!pair || pairReady) ...[
           const Text(
             'Abra o dia para escolher um horário. A barra indica quanto do limite diário já está ocupado.',
           ),
@@ -168,8 +290,7 @@ extension _Planner on _HomeState {
                   );
                 },
               ),
-        ] else
-          const Text('Escolha exatamente duas agendas.'),
+        ],
       ];
     });
   }

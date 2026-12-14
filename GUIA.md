@@ -68,6 +68,21 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 | 22 | Escolha o limite de horas para sinalizar sobrecarga. Horários simultâneos contam uma vez. Um evento de dia inteiro ocupa o dia. |
 | 23 | Em Tarefas, anexos e despesas, escolha a prioridade. Os itens de alta prioridade aparecem no planejamento. |
 
+## Como integrar a Agenda a dois
+
+[Ver a tela do tutorial](docs/agenda-a-dois.png)
+
+Para consultar os horários no celular de uma pessoa, basta que a outra compartilhe a própria agenda com ela. Cada pessoa usa sua conta Google. Não é preciso trocar senhas. Para consultar nos dois celulares, repitam os passos invertendo os papéis.
+
+1. **Quem compartilha, no computador.** Abra o [Google Agenda](https://calendar.google.com/). Em **Minhas agendas**, passe o mouse sobre a agenda de compromissos, clique nos três pontos e abra **Configurações e compartilhamento**.
+2. **Escolha a permissão.** Na seção de compartilhamento, adicione o e-mail Google de quem vai consultar. Comece com a opção que mostra apenas livre/ocupado, sem detalhes. Clique em **Enviar**.
+3. **Quem recebe, no Android.** Abra o link do e-mail na conta convidada. No menu do Google Agenda, marque a agenda compartilhada. Em **Configurações**, selecione essa agenda, usando **Mostrar mais** se preciso, e ative **Sincronizar** se a opção aparecer.
+4. **No Minha Programação.** Abra **Rotina → Agenda a dois → Atualizar agendas**. Marque uma agenda de cada pessoa. Evite calendários de feriados. Abra um dia para ver horários que sobram nas duas agendas. Para adicionar o widget, toque em **Adicionar Nosso tempo**.
+
+**Confira antes de combinar.** Escolha um compromisso conhecido da outra pessoa dentro do período de planejamento, por exemplo amanhã às 15h. Confira se o horário aparece ocupado no Google Agenda e se o app deixou de oferecê-lo. Só as duas agendas selecionadas entram na comparação. Salvar um evento em uma delas não envia convite à outra pessoa.
+
+**Se faltar uma agenda**, confira a conta do convite, a permissão de calendário do Android e **Ajustes → Agendas visíveis** no app. Atualizar agendas relê o calendário do celular. A sincronização depende do Google Agenda. Algumas contas não disponibilizam os blocos livre/ocupado ao Android. Se necessário, vocês podem compartilhar uma agenda separada com eventos chamados “Ocupado”. Mantenham esses bloqueios atualizados. Se optarem por compartilhar detalhes, eles poderão aparecer também na tela Hoje e nos widgets.
+
 ## Organize uma viagem
 
 | Ideia | Como usar |
