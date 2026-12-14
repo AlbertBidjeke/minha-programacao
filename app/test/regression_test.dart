@@ -223,4 +223,83 @@ void main() {
     expect(find.text('${days - 1} dias'), findsWidgets);
     expect(t.widget<SummaryPanel>(find.byType(SummaryPanel)).busyDays, 1);
   });
+
+  testWidgets(
+    'busca sem acentos por local e nome e inclui passados sob demanda',
+    (t) async {
+      final place = {'location': 'São Luís'};
+      await start(
+        t,
+        events: [
+          {...ev(now.add(const Duration(days: 1))), ...place},
+          {
+            ...ev(
+              now.subtract(const Duration(days: 2)),
+              id: 2,
+              title: 'Reunião antiga',
+            ),
+            ...place,
+          },
+          ev(now.add(const Duration(days: 1)), id: 3, title: 'Folga'),
+        ],
+      );
+      await t.tap(find.byTooltip('Buscar compromissos'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'luis REUNIAO');
+      await t.pumpAndSettle();
+      expect(find.text('Reunião'), findsOneWidget);
+      expect(find.text('Reunião antiga'), findsNothing);
+      await t.tap(find.text('Incluir passados'));
+      await t.pumpAndSettle();
+      expect(find.text('Reunião antiga'), findsOneWidget);
+      await t.tap(find.text('Reunião'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Editar na agenda do celular'));
+      await t.pumpAndSettle();
+      expect(
+        calls.lastWhere((c) => c.method == 'editEvent').arguments['id'],
+        1,
+      );
+    },
+  );
+  testWidgets(
+    'personalização da série persiste ao atualizar e pode ser desfeita',
+    (t) async {
+      await start(
+        t,
+        h: 1500,
+        events: [
+          ev(now.add(const Duration(days: 1))),
+          ev(now.add(const Duration(days: 2))),
+        ],
+      );
+      Future<void> editor() async {
+        await t.tap(find.byType(HeroCard));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Personalizar cartão'));
+        await t.pumpAndSettle();
+      }
+
+      await editor();
+      await t.tap(find.text('Saúde'));
+      await t.tap(find.byTooltip('Coral'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Salvar personalização'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Atualizar agenda'));
+      await t.pumpAndSettle();
+      final event = t.widget<HeroCard>(find.byType(HeroCard)).e;
+      expect(event.type.key, 'health');
+      expect(event.color, palette[7]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('eventStyles'), contains('health'));
+      await editor();
+      await t.tap(find.text('Restaurar padrão'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Salvar personalização'));
+      await t.pumpAndSettle();
+      expect(t.widget<HeroCard>(find.byType(HeroCard)).e.type.key, 'work');
+      expect(prefs.getString('eventStyles'), '{}');
+    },
+  );
 }

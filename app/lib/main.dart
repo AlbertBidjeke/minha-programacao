@@ -1,4 +1,5 @@
 import 'week.dart';
+import 'event_tools.dart';
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +76,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   final scroll = ScrollController();
 
   Map<String, String> photos = {};
+  Map<String, EventStyle> styles = {};
   bool weekly = false;
   Set<int> newIds = {};
   bool notifyNew = false;
@@ -132,6 +134,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     look.load(prefs!);
     lookChanged.value++;
     try { photos = Map<String, String>.from(jsonDecode(prefs!.getString('photos') ?? '{}') as Map); } catch (_) {}
+    try {
+      final data = jsonDecode(prefs!.getString('eventStyles') ?? '{}') as Map;
+      styles = {for (final entry in data.entries) entry.key as String: EventStyle.fromJson(entry.value)};
+    } catch (_) { styles = {}; }
     try { await updater.loadInfo(); } catch (_) {}
     await _check();
     _autoCheckUpdate();
@@ -238,7 +244,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   List<CalEvent> get events {
     if (demo) return demoCache ??= demoEvents();
     final visible = {for (final c in calendars) if (c['visible'] == true) (c['id'] as num).toInt()};
-    return all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId)).toList();
+    return all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId))
+        .map((e) => styles.containsKey(e.styleKey) ? e.styled(styles[e.styleKey]!) : e).toList();
   }
   List<CalEvent>? demoCache;
 
@@ -391,6 +398,28 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (old != null) _ch.invokeMethod('deletePhoto', {'path': old}).catchError((_) => null);
   }
 
+  Future<void> _search() async {
+    final hit = await Navigator.push<CalEvent>(context, MaterialPageRoute(builder: (_) => EventSearch(events: events)));
+    if (mounted && hit != null) {
+      final selected = events.where((e) => e.id == hit.id).firstOrNull;
+      if (selected != null) _cardOptions(selected);
+    }
+  }
+
+  Future<void> _style(CalEvent e) async {
+    final result = await chooseStyle(context, e, styles[e.styleKey] ?? const EventStyle());
+    if (result == null || !mounted) return;
+    final updated = {...styles, e.styleKey: result};
+    if (result.isDefault) updated.remove(e.styleKey);
+    try {
+      if (await prefs?.setString('eventStyles', jsonEncode(updated)) != true) throw StateError('storage');
+      if (mounted) setState(() => styles = updated);
+      _toast(result.isDefault ? 'Padrão restaurado.' : 'Cartão personalizado.');
+    } catch (_) {
+      _toast('Não consegui salvar o cartão. Tente de novo.');
+    }
+  }
+
   void _cardOptions(CalEvent e) {
     final hasPhoto = photos.containsKey(photoKey(e));
     final (date, time) = e.dateLabel();
@@ -407,6 +436,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
               child: Text('$date · $time', style: TextStyle(color: gold))),
+          if (!demo) ...[
+            ListTile(leading: Icon(Icons.palette_outlined, color: gold),
+              title: const Text('Personalizar cartão'),
+              subtitle: const Text('Categoria e cor neste app'),
+              onTap: () { Navigator.pop(ctx); _style(e); }),
+            ListTile(leading: Icon(Icons.edit_calendar_outlined, color: gold),
+              title: const Text('Editar na agenda do celular'),
+              subtitle: const Text('Nome, data, horário e local'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _ch.invokeMethod('editEvent', {'id': e.eventId, 'begin': e.beginMs, 'end': e.endMs}).catchError((_) {
+                  _toast('Não foi possível abrir o editor. Confira o acesso à agenda.');
+                  return null;
+                });
+              }),
+          ],
           if (!demo)
             ListTile(
               leading: Icon(Icons.open_in_new, color: gold),
@@ -667,11 +712,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       Text(look.title, style: serif(29)),
                     ])),
                     IconButton(tooltip: 'Compartilhar como imagem', onPressed: share, icon: Icon(Icons.ios_share, color: fg)),
-                    IconButton(tooltip: 'Menu', onPressed: _menu, icon: Icon(Icons.more_horiz, color: fg)),
+                    IconButton(tooltip: 'Buscar compromissos', onPressed: _search, icon: Icon(Icons.search, color: fg)),
                   ])
                 else
                   Header(start: start, tagline: look.tagline, onPrev: () => _shift(-1), onNext: () => _shift(1),
-                      onToday: _goToday, onMenu: _menu, onShare: share),
+                      onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (!demo) SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
                 if (upd != null) _updateCard(),

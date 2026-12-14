@@ -101,10 +101,29 @@ class CalEvent {
   final DateTime start, end, startDay, lastDay;
   final int? eventColor;
   late Color color;
-  late final EvType type = typeOf(title, desc);
+  final EvType? _overrideType;
+  late final EvType type = _overrideType ?? typeOf(title, desc);
+
+  String get styleKey => '$calendarId:$eventId';
+
+  bool activeAtOrAfter(DateTime now) => allDay
+      ? !lastDay.isBefore(dayOnly(now))
+      : end.isAfter(now) || !start.isBefore(now);
+
+  CalEvent styled(EventStyle style) {
+    final copy = CalEvent._(id, eventId, calendarId, beginMs, endMs, title, location, desc,
+        allDay, start, end, startDay, lastDay, eventColor,
+        [...types, otherType].where((t) => t.key == style.category).firstOrNull);
+    final index = style.color;
+    copy.color = index != null && index >= 0 && index < palette.length
+        ? palette[index] : defaultColor;
+    return copy;
+  }
+
+  Color get defaultColor => eventColor != null ? prettyColor(eventColor!) : palette[titleHash(title) % palette.length];
 
   CalEvent._(this.id, this.eventId, this.calendarId, this.beginMs, this.endMs, this.title, this.location, this.desc,
-      this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor);
+      this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor, [this._overrideType]);
 
   factory CalEvent.fromMap(Map m) {
     final allDay = m['allDay'] == true;
@@ -174,7 +193,7 @@ String photoKey(CalEvent e) => e.title.toLowerCase();
 /// Dá a cada evento a sua cor: a escolhida no Google, ou uma fixa por título.
 List<CalEvent> colorize(List<CalEvent> list) {
   for (final e in list) {
-    e.color = e.eventColor != null ? prettyColor(e.eventColor!) : palette[titleHash(e.title) % palette.length];
+    e.color = e.defaultColor;
   }
   list.sort((a, b) => a.start.compareTo(b.start));
   return list;
@@ -216,8 +235,14 @@ List<CalEvent> demoEvents() {
 
 /// A lista já está em ordem de início. O fim de um evento com hora é exclusivo.
 CalEvent? nextEvent(List<CalEvent> events, DateTime now) {
-  final day = dayOnly(now);
-  return events.where((e) => e.allDay
-      ? !e.lastDay.isBefore(day)
-      : e.end.isAfter(now) || !e.start.isBefore(now)).firstOrNull;
+  return events.where((e) => e.activeAtOrAfter(now)).firstOrNull;
+}
+
+class EventStyle {
+  final String? category;
+  final int? color;
+  const EventStyle({this.category, this.color});
+  bool get isDefault => category == null && color == null;
+  Map<String, dynamic> toJson() => {'category': category, 'color': color};
+  factory EventStyle.fromJson(Map data) => EventStyle(category: data['category'] as String?, color: data['color'] as int?);
 }

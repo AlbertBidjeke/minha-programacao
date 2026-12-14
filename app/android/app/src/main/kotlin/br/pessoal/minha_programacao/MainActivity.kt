@@ -66,9 +66,10 @@ class MainActivity : FlutterActivity() {
                             CalendarReader.events(this, from, to).map { it.toMap() }
                         }
                     }
-                    "openEvent" -> {
+                    "openEvent", "editEvent" -> {
                         val id = call.argument<Number>("id")!!.toLong()
-                        startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
+                        val action = if (call.method == "editEvent") Intent.ACTION_EDIT else Intent.ACTION_VIEW
+                        startActivity(Intent(action, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id))
                             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.argument<Number>("begin")!!.toLong())
                             .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, call.argument<Number>("end")!!.toLong()))
                         result.success(true)

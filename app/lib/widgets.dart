@@ -77,7 +77,8 @@ class Header extends StatelessWidget {
   final DateTime start;
   final String tagline;
   final VoidCallback onPrev, onNext, onToday, onMenu, onShare;
-  const Header({super.key, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
+  final VoidCallback? onSearch;
+  const Header({super.key, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +121,7 @@ class Header extends StatelessWidget {
             ),
             _RoundBtn(icon: Icons.share, onTap: onShare, label: 'Compartilhar como imagem'),
             const SizedBox(width: 8),
-            _RoundBtn(icon: Icons.more_horiz, onTap: onMenu, label: 'Menu'),
+            _RoundBtn(icon: onSearch == null ? Icons.more_horiz : Icons.search, onTap: onSearch ?? onMenu, label: onSearch == null ? 'Menu' : 'Buscar compromissos'),
           ],
         ),
         const SizedBox(height: 14),
