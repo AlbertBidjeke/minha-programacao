@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:minha_programacao/customize.dart';
 import 'package:minha_programacao/look.dart';
 import 'package:minha_programacao/model.dart';
@@ -14,25 +13,14 @@ import 'package:minha_programacao/share.dart';
 import 'package:minha_programacao/widgets.dart';
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
   final outDir = Platform.environment['POSTER_DIR'];
 
-  // Erros de fonte (sem internet no teste) não interessam; overflow sim.
-  void ignoreFontErrors() {
-    final orig = FlutterError.onError;
-    FlutterError.onError = (d) {
-      final msg = d.exceptionAsString();
-      if (msg.contains('GoogleFonts') || msg.contains('google_fonts') || msg.contains('font')) return;
-      orig?.call(d);
-    };
-  }
 
   for (final t in themes) {
     for (final months in [1, 2]) {
       for (final vertical in [false, true]) {
         final name = '${t.id}-${months}m-${vertical ? 'empe' : 'deitada'}';
         testWidgets('pôster $name sem overflow', (tester) async {
-          ignoreFontErrors();
           look.themeId = t.id;
           final start = DateTime(2026, months == 1 ? 12 : 11);
           final (:inRange, :byDay) = periodData(demoEvents(), start, months);
@@ -63,7 +51,6 @@ void main() {
   }
 
   testWidgets('pôster com legenda, resumo e frases desligados', (tester) async {
-    ignoreFontErrors();
     look
       ..themeId = 'sunset'
       ..showLegend = false
@@ -89,7 +76,6 @@ void main() {
 
   for (final t in themes) {
     testWidgets('tela principal e Personalizar cabem num celular pequeno (${t.id})', (tester) async {
-      ignoreFontErrors();
       look.themeId = t.id;
       final evs = demoEvents();
       final (:inRange, :byDay) = periodData(evs, DateTime(2026, 11), 2);

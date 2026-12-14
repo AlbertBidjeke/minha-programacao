@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:minha_programacao/main.dart';
 import 'package:minha_programacao/model.dart';
@@ -36,11 +35,6 @@ Future<void> start(
   String theme = "sunset",
   String abi = 'arm64-v8a',
 }) async {
-  GoogleFonts.config.allowRuntimeFetching = false;
-  final orig = FlutterError.onError;
-  FlutterError.onError = (d) {
-    if (!d.exceptionAsString().contains('google_fonts')) orig?.call(d);
-  };
   SharedPreferences.setMockInitialValues({
     'theme': theme,
     'tipWidget': true,

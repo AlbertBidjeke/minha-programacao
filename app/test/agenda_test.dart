@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:minha_programacao/main.dart';
 import 'package:minha_programacao/model.dart';
@@ -27,13 +26,6 @@ void main() {
   testWidgets('falha, nova tentativa, navegação e avisos bloqueados', (
     tester,
   ) async {
-    GoogleFonts.config.allowRuntimeFetching = false;
-    final original = FlutterError.onError;
-    FlutterError.onError = (details) {
-      if (!details.exceptionAsString().contains('google_fonts')) {
-        original?.call(details);
-      }
-    };
     SharedPreferences.setMockInitialValues({
       'tipWidget': true,
       'tipWeekly': true,

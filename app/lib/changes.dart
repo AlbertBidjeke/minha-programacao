@@ -14,16 +14,18 @@ extension _Writes on _HomeState {
     DateTime? date,
     bool copy = false,
     Draft? seed,
+    Set<int>? allowedCalendars,
   }) async {
     if (demo) {
       _toast('Saia do exemplo para alterar a agenda.');
       return;
     }
-    final choices = writable;
+    final choices = plannerCalendars(writable, allowedCalendars);
     final source = event == null
         ? null
         : all.where((x) => x.id == event.id).firstOrNull;
     if (choices.isEmpty ||
+        (seed != null && !choices.any((c) => c["id"] == seed.calendar)) ||
         (!copy &&
             event != null &&
             (source == null ||
@@ -57,7 +59,9 @@ extension _Writes on _HomeState {
         builder: (_) => EventForm(
           initial: copy
               ? Draft(
-                  choices.first['id'],
+                  choices.any((c) => c['id'] == initial.calendar)
+                      ? initial.calendar
+                      : choices.first['id'],
                   initial.title,
                   initial.location,
                   initial.start,
@@ -207,7 +211,7 @@ extension _Writes on _HomeState {
               : 'Compromisso salvo.',
         );
       }
-      _check();
+      await _check();
     } catch (_) {
       _toast(
         'Não foi possível salvar. Atualize a agenda. Para séries e convites, use o editor do celular.',
