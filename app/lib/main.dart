@@ -22,6 +22,7 @@ import 'weather.dart';
 part 'changes.dart';
 part 'daily.dart';
 part 'meu_dia.dart';
+part 'routine_home.dart';
 part 'widget_bridge.dart';
 part 'studio.dart';
 part 'batch_editor.dart';
@@ -340,9 +341,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void _focusDay(DateTime d, List<CalEvent> inRange) {
     final hits = inRange.where((e) => e.covers(d)).toList();
     if(hits.isEmpty){if(!demo)_edit(date:d);return;}
-    if (hits.length == 1) return _cardOptions(hits.first);
+
     showModalBottomSheet(context: context, showDragHandle: true, builder: (ctx) =>
       SafeArea(child: ListView(shrinkWrap: true, children: [
+        Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Text(_dateLine(d),style:TextStyle(color:fg,fontSize:20,fontWeight:FontWeight.bold))),
+        Padding(padding:const EdgeInsets.all(10),child:Wrap(spacing:10,children:[
+          if(!demo)FilledButton.icon(onPressed:(){Navigator.pop(ctx);_edit(date:d);},icon:const Icon(Icons.add),label:const Text('Novo evento')),
+          TextButton(onPressed:(){Navigator.pop(ctx);agendaMode=0;_jumpDay(d);},child:const Text('Ver dia')),
+        ])),
         for (final e in hits) ListTile(
           leading: Icon(e.type.icon, color: e.color),
           title: Text(e.title), subtitle: Text(e.dateLabel().$2),
@@ -611,7 +617,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (r == 'erro') _toast('Não consegui abrir o Muse.');
   }
 
-  void _newEvent()=>_edit(date:tab==1&&agendaMode!=2?_focused:plusDays(today(),selectedDay));
+  void _newEvent()=>_edit(date:tab==1?_focused:plusDays(today(),selectedDay));
 
   void _openMap(CalEvent e) => _ch.invokeMethod('openMap', {'place': e.location}).catchError((_) { _toast('Não consegui abrir o mapa.'); return null; });
 
@@ -773,7 +779,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (tab == 0)
                   _greetingBar(now)
                 else
-                  Header(start: start, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==1&&agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
+                  Header(start:start, create:demo?null:_newEvent,pickDate:_pickDate, heading:const ["Hoje","Calendário","Minha rotina"][tab],compact:tab==2||agendaMode!=2,tagline:"", onPrev: () => _shift(-1), onNext: () => _shift(1),
                       onToday: _goToday, onMenu: _menu, onShare: share, onSearch: _search),
                 if (tab == 0 && !demo)
                   HomeMuseBar(open:_openMuse),
@@ -804,7 +810,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (tab != 0 && !demo && !covered && syncFailed) const Text('Não foi possível carregar o período. Tente atualizar a agenda.'),
                 if (covered && tab == 1) ...[
                   _modes(),
-                  if(!demo)_tools(),
+
                   if(agendaMode!=2)_dayOrWeek(evs,now) else ...[
                   if(view!='Lista')...[
                   GestureDetector(
@@ -813,10 +819,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       if (v.abs() > 250) _shift(v < 0 ? 1 : -1);
                     },
                     child: Column(children: [
-                      MonthPanel(month: m1, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
+                      MonthPanel(indicator:(e)=>_badge(e).$1, month: m1, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       if (look.months == 2) ...[
                         const SizedBox(height: 14),
-                        MonthPanel(month: m2, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
+                        MonthPanel(indicator:(e)=>_badge(e).$1, month: m2, byDay: byDay, onMove: demo||!drag?null:_move, onTapDay: (d) => _focusDay(d, inRange)),
                       ],
                     ]),
                   ),
@@ -833,7 +839,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
                 ],
                 if(tab==2)...[
-                  if(!demo)..._routineItems(),
+                  if(!demo)..._routineItems(evs,now),
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
                   if(covered)ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
                   if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),

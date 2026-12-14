@@ -115,10 +115,7 @@ void main() {
             : find.text('Novo evento'),
         findsOneWidget,
       );
-      expect(
-        find.text('Minha rotina'),
-        tab == 'Hoje' ? findsNothing : findsOneWidget,
-      );
+      expect(find.text('Minha rotina'), findsNothing);
       expect(
         find.text('Abrir o Muse'),
         tab == 'Hoje' ? findsOneWidget : findsNothing,

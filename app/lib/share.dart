@@ -348,12 +348,15 @@ class _SharePageState extends State<SharePage> {
                       color: i == selected ? onAccent : fg,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      labels[i],
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        color: i == selected ? onAccent : fg,
+                    Flexible(
+                      child: Text(
+                        labels[i],
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: i == selected ? onAccent : fg,
+                        ),
                       ),
                     ),
                   ],
