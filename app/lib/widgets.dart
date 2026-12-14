@@ -80,11 +80,22 @@ class Header extends StatelessWidget {
   final VoidCallback? onSearch;
   final String heading;
   final bool compact;
+  final bool calendar;
   final VoidCallback? create, pickDate;
-  const Header({super.key,this.create,this.pickDate,this.heading="Agenda",this.compact=false, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
+  const Header({super.key,this.calendar=false,this.create,this.pickDate,this.heading="Agenda",this.compact=false, this.onSearch, required this.start, required this.tagline, required this.onPrev, required this.onNext, required this.onToday, required this.onMenu, required this.onShare});
 
   @override
   Widget build(BuildContext context) {
+    if(calendar) {
+      return Row(children:[
+        Expanded(child:FittedBox(alignment:Alignment.centerLeft,fit:BoxFit.scaleDown,child:Text(heading,style:TextStyle(fontSize:26,fontWeight:FontWeight.w800,color:fg)))),
+        const SizedBox(width:6),
+        Flexible(child:TextButton(onPressed:onShare,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3)),
+          child:const FittedBox(fit:BoxFit.scaleDown,child:Row(children:[Icon(Icons.share,size:18),SizedBox(width:6),Text('Compartilhar',style:TextStyle(fontSize:13))])))),
+        IconButton(tooltip:'Buscar compromissos',onPressed:onSearch,icon:Icon(Icons.search,color:fg)),
+        IconButton(tooltip:'Ajustes',onPressed:onMenu,icon:Icon(Icons.settings_outlined,color:fg)),
+      ]);
+    }
     final (period, year) = periodLabel(start, look.months);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +224,9 @@ class MonthPanel extends StatelessWidget {
   final void Function(DateTime) onTapDay;
   final void Function(CalEvent,DateTime)? onMove;
   final Color Function(CalEvent)? indicator;
-  const MonthPanel({super.key,this.indicator,this.onMove, required this.month, required this.byDay, required this.onTapDay});
+  final DateTime? selected;
+  final Widget? navigation;
+  const MonthPanel({super.key,this.selected,this.navigation,this.indicator,this.onMove, required this.month, required this.byDay, required this.onTapDay});
 
   @override
   Widget build(BuildContext context) {
@@ -234,19 +247,21 @@ class MonthPanel extends StatelessWidget {
       if (d == null) return indicator!=null?const SizedBox.shrink():Container(decoration: BoxDecoration(border: border));
       final evs = byDay[dayKey(d)] ?? const [];
       final isToday = sameDay(d, t);
+      final active = selected==null ? isToday : sameDay(d,selected!);
       final has = evs.isNotEmpty;
       final c = has ? evs.first.color : null;
       final tile = indicator!=null ? Semantics(
-        button:true,label:'${d.day} de ${meses[d.month-1]}, ${evs.length} compromissos',
+        button:true,selected:active,label:'${d.day} de ${meses[d.month-1]}, ${evs.isEmpty?"dia livre":evs.length==1?"1 compromisso":"${evs.length} compromissos"}${isToday?", hoje":""}',
         excludeSemantics:true,child:InkWell(onTap:()=>onTapDay(d),borderRadius:BorderRadius.circular(12),
           child:Container(margin:const EdgeInsets.all(2),decoration:BoxDecoration(
-            color:isToday?gold:has?indicator!(evs.first).withValues(alpha:.13):null,
+            color:active?gold:has?indicator!(evs.first).withValues(alpha:.14):null,
+            border:isToday&&!active?Border.all(color:gold,width:1.4):null,
             borderRadius:BorderRadius.circular(12)),
           child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Text('${d.day}',style:TextStyle(fontSize:16,fontWeight:isToday||has?FontWeight.w800:FontWeight.w500,color:isToday?onAccent:fg)),
+            Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text('${d.day}',style:TextStyle(fontSize:16,fontWeight:active||isToday||has?FontWeight.w800:FontWeight.w500,color:active?onAccent:fg)))),
             const SizedBox(height:3),
             SizedBox(height:6,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-             for(final e in evs.take(3)) Container(width:6,height:6,margin:const EdgeInsets.symmetric(horizontal:1),decoration:BoxDecoration(color:isToday?onAccent:indicator!(e),shape:BoxShape.circle)),
+             for(final e in evs.take(3)) Container(width:6,height:6,margin:const EdgeInsets.symmetric(horizontal:1),decoration:BoxDecoration(color:active?onAccent:indicator!(e),shape:BoxShape.circle)),
             ])),
           ]))))
       : GestureDetector(
@@ -313,14 +328,14 @@ class MonthPanel extends StatelessWidget {
 
     if(indicator!=null){
       final total=byDay.entries.where((entry)=>entry.key.startsWith('${month.year}-${pad(month.month)}-')).length;
-      return Panel(padding:const EdgeInsets.all(10),child:Column(children:[
-        Padding(padding:const EdgeInsets.fromLTRB(6,2,6,12),child:Row(children:[
+      return Panel(padding:const EdgeInsets.fromLTRB(6,4,6,8),child:Column(children:[
+        if(navigation!=null) navigation! else Padding(padding:const EdgeInsets.fromLTRB(6,2,6,12),child:Row(children:[
           Expanded(child:Text(meses[month.month-1],style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:fg))),
           Flexible(child:Text(total==0?'Mês livre':total==1?'1 dia ocupado':'$total dias ocupados',style:TextStyle(color:fgSoft,fontSize:13))),
         ])),
         Row(children:[for(final name in dsem)Expanded(child:FittedBox(fit:BoxFit.scaleDown,child:Text(name,style:TextStyle(color:fgSoft,fontWeight:FontWeight.w600))))]),
         const SizedBox(height:5),
-        for(var r=0;r<cells.length/7;r++)SizedBox(height:MediaQuery.textScalerOf(context).scale(20)+26,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(int c=0;c<7;c++)Expanded(child:cell(cells[r*7+c],c))])),
+        for(var r=0;r<cells.length/7;r++)SizedBox(height:MediaQuery.textScalerOf(context).scale(20)+24,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(int c=0;c<7;c++)Expanded(child:cell(cells[r*7+c],c))])),
       ]));
     }
     return Panel(

@@ -7,12 +7,14 @@ class WeekView extends StatelessWidget {
   final DateTime anchor;
   final int selected;
   final String heading;
+  final Color Function(CalEvent)? indicator;
   final List<CalEvent> events;
   final ValueChanged<int> onSelect;
 
   const WeekView({
     super.key,
     this.heading = 'Próximos 7 dias',
+    this.indicator,
     required this.anchor,
     required this.selected,
     required this.events,
@@ -59,19 +61,7 @@ class WeekView extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () {
-                            onSelect(i);
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (context.mounted) {
-                                Scrollable.ensureVisible(
-                                  context,
-                                  alignment: .08,
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOut,
-                                );
-                              }
-                            });
-                          },
+                          onTap: () => onSelect(i),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               vertical: 10,
@@ -116,7 +106,7 @@ class WeekView extends StatelessWidget {
                                             shape: BoxShape.circle,
                                             color: selected == i
                                                 ? onAccent
-                                                : e.color,
+                                                : indicator?.call(e) ?? e.color,
                                           ),
                                         ),
                                     ],
