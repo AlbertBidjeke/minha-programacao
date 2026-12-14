@@ -1,0 +1,116 @@
+name: Android - Minha Programação
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar os APKs no GitHub Releases e oferecer a atualização no app
+        type: boolean
+        default: false
+      novidades:
+        description: Texto exibido no aviso de atualização
+        type: string
+        default: Navegação entre meses, botão Hoje e melhorias na atualização da agenda e nos avisos.
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Instalar Flutter 3.50.3
+        run: |
+          curl --fail --location --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz -o "$RUNNER_TEMP/sdk.tar.xz"
+          echo "2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  $RUNNER_TEMP/sdk.tar.xz" | sha256sum -c
+          tar -xf "$RUNNER_TEMP/sdk.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analisar, testar e compilar
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+          flutter build apk --release --split-per-abi --no-pub
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: intermediarios
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+
+  assinar:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: intermediarios
+      - name: Assinar e conferir os dois APKs
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEY_B64:?Configure ANDROID_KEYSTORE_BASE64 em Settings > Secrets and variables > Actions}"
+          key="$RUNNER_TEMP/original.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$key"
+          unset KEY_B64
+          expected=d4d7a5c014c3b8c201ad3b95df03d06cd2ed265f361648071ecaaddaa23930ef
+          digest=$(keytool -exportcert -keystore "$key" -alias androiddebugkey -storepass android | sha256sum)
+          [[ "${digest%% *}" == "$expected" ]] || { echo 'Chave diferente da usada no APK original.'; exit 1; }
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          for arch in arm64-v8a armeabi-v7a; do
+            case "$arch" in
+              arm64-v8a) file=Programacao-arm64.apk ;;
+              armeabi-v7a) file=Programacao-armv7.apk ;;
+            esac
+            "$signer" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$file" "app-$arch-release.apk"
+            report=$("$signer" verify --print-certs "$file")
+            grep -Fxi "Signer #1 certificate SHA-256 digest: $expected" <<< "$report"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Programacao-${{ needs.build.outputs.version }}
+          path: Programacao-*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  publicar:
+    needs: [build, assinar]
+    if: inputs.publicar && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Programacao-${{ needs.build.outputs.version }}
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          NOTES: ${{ inputs.novidades }}
+        run: |
+          gh release create "v$VERSION" Programacao-arm64.apk Programacao-armv7.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Versão $VERSION" --notes "$NOTES"

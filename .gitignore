@@ -1,2 +1,8 @@
 # O APK fica nas versões publicadas (GitHub Releases), não no código
 *.apk
+
+# Material de assinatura local
+*.keystore
+*.jks
+*.p12
+key.properties
