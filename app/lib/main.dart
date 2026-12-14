@@ -756,6 +756,21 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     void share() => covered ? _openShare(evs) : _toast('Aguarde a leitura da agenda.');
     final noGoogle = !demo && lastSync != null && !syncFailed && !calendars.any((c) => c['google'] == true);
 
+    final summary = tab == 2 && covered ? ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
+                  if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
+                  if (look.showSummary) ...[
+                    const SizedBox(height: 14),
+                    SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
+                  ],
+                  const SizedBox(height: 16),
+                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Dias livres', style: serif(24)),
+                    const SizedBox(height: 12),
+                    for (final m in [m1, if (look.months == 2) m2])
+                      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
+                        title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
+                  ])),
+                  ]) : null;
     return Scaffold(
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab, onDestinationSelected: _changeTab,
@@ -841,23 +856,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ],
                 ],
                 if(tab==2)...[
-                  if(!demo)..._routineItems(evs,now),
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
-                  if(covered)ExpansionTile(title:const Text('Resumo'),leading:Icon(Icons.insights,color:gold),children:[
-                  if(!demo) FreeDays(start:start,months:look.months,events:inRange,onChoose:(d)=>_edit(date:d)),
-                  if (look.showSummary) ...[
-                    const SizedBox(height: 14),
-                    SummaryPanel(events: inRange, byDay: byDay, busyDays: byDay.length, quote: look.quote),
-                  ],
-                  const SizedBox(height: 16),
-                  Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Dias livres', style: serif(24)),
-                    const SizedBox(height: 12),
-                    for (final m in [m1, if (look.months == 2) m2])
-                      ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.event_available, color: gold),
-                        title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
-                  ])),
-                  ]),
+                  if(!demo)..._routineItems(evs,inRange,now,summary) else ?summary,
                 ],
               ],
             ),

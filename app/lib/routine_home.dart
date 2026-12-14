@@ -15,36 +15,34 @@ extension _RoutineHome on _HomeState {
     _jumpDay(d);
   }
 
-  Widget _shortcut(IconData icon, String name, Color tint, VoidCallback open) =>
-      Material(
-        color: Color.alphaBlend(
-          tint.withValues(alpha: th.dark ? .2 : .16),
-          th.panelSolid,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: open,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: fg, size: 25),
-                const SizedBox(height: 8),
-                Text(
-                  name,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
+  Widget _routineAction(
+    IconData icon,
+    String title,
+    String hint,
+    VoidCallback open, {
+    Color? tint,
+  }) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    leading: CircleAvatar(
+      radius: 20,
+      backgroundColor: (tint ?? gold).withValues(alpha: th.dark ? .32 : .18),
+      child: Icon(icon, color: fg, size: 21),
+    ),
+    title: Text(
+      title,
+      style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+    ),
+    subtitle: Text(hint, style: TextStyle(color: fgSoft)),
+    trailing: Icon(Icons.chevron_right, color: fgSoft),
+    onTap: open,
+  );
+
+  String _routineDay(DateTime date, DateTime now) {
+    if (sameDay(date, now)) return 'Hoje';
+    if (sameDay(date, plusDays(now, 1))) return 'Amanhã';
+    return '${dsem[date.weekday - 1]}, ${pad(date.day)}/${pad(date.month)}';
+  }
+
   Widget _nextBreak(List<CalEvent> items, DateTime now) {
     final int length = local['minutes'] ?? 60, buffer = local['buffer'] ?? 15;
     DateTime? slot;
@@ -63,43 +61,77 @@ extension _RoutineHome on _HomeState {
       );
     }
     final begin = slot, end = slot.add(Duration(minutes: length));
-    final when = sameDay(begin, now)
-        ? 'Hoje'
-        : sameDay(begin, plusDays(now, 1))
-        ? 'Amanhã'
-        : _dateLine(begin);
-    return Material(
-      color: gold.withValues(alpha: .09),
-      borderRadius: BorderRadius.circular(18),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        title: Text(
+    final when = _routineDay(begin, now);
+    final time = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
           'Próximo horário livre',
           style: TextStyle(color: fgSoft, fontSize: 14),
         ),
-        subtitle: Text(
+        const SizedBox(height: 3),
+        Text(
           '$when · ${hm(begin)} – ${hm(end)}',
           style: TextStyle(
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
             color: fg,
           ),
         ),
-        trailing: IconButton.filled(
-          tooltip: 'Reservar horário',
-          onPressed: () => _createGap(begin, end, minutes: length),
-          icon: Icon(Icons.add, color: onAccent),
+      ],
+    );
+    final schedule = Tooltip(
+      message: 'Reservar horário',
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
         ),
+        onPressed: () => _createGap(begin, end, minutes: length),
+        child: const Text('Agendar'),
+      ),
+    );
+    return Material(
+      color: gold.withValues(alpha: .09),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: () {
           agendaMode = 0;
           _changeTab(1);
           _jumpDay(dayOnly(begin));
         },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              if (box.maxWidth < 290 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 17) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [time, const SizedBox(height: 8), schedule],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: time),
+                  const SizedBox(width: 6),
+                  schedule,
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
 
-  List<Widget> _routineItems(List<CalEvent> items, DateTime now) {
+  List<Widget> _routineItems(
+    List<CalEvent> items,
+    List<CalEvent> inRange,
+    DateTime now,
+    Widget? summary,
+  ) {
     final seen = <String>{};
     final tasks = <(CalEvent, Map)>[];
     final limit = plusDays(dayOnly(now), 7);
@@ -114,20 +146,40 @@ extension _RoutineHome on _HomeState {
         tasks.add((event, task as Map));
       }
     }
-    final done = tasks.where((pair) => pair.$2['done'] == true).length;
+    final pending = tasks.where((pair) => pair.$2['done'] != true).toList();
+    final done = tasks.length - pending.length;
+    final visible = [
+      ...pending,
+      ...tasks.where((pair) => pair.$2['done'] == true),
+    ];
+    final nextTrip = inRange
+        .where((e) => e.type.key == 'travel' && e.activeAtOrAfter(now))
+        .firstOrNull;
+    String contextFor(CalEvent event) =>
+        '${event.covers(now) ? "Hoje" : _routineDay(event.start, now)} · ${event.title}';
     final (period, year) = periodLabel(start, look.months);
     return [
       const SizedBox(height: 16),
-      if (!syncFailed && lastSync != null) _nextBreak(items, now),
       if (tasks.isNotEmpty) ...[
-        _heading('Tarefas da semana · $done/${tasks.length}'),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: done / tasks.length,
-          color: gold,
-          backgroundColor: fgFaint,
+        Text(
+          tasks.length == 1
+              ? 'Tarefa da semana'
+              : 'Tarefas da semana · $done/${tasks.length}',
+          style: TextStyle(
+            color: fg,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        for (final (e, task) in tasks.take(3))
+        if (tasks.length > 1) ...[
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: done / tasks.length,
+            color: gold,
+            backgroundColor: fgFaint,
+          ),
+        ],
+        for (final (e, task) in visible.take(3))
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -140,7 +192,7 @@ extension _RoutineHome on _HomeState {
               ),
             ),
             subtitle: Text(
-              e.title,
+              contextFor(e),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -160,10 +212,10 @@ extension _RoutineHome on _HomeState {
             onPressed: () => _page(
               'Tarefas da semana',
               (ctx, r) => [
-                for (final (e, task) in tasks)
+                for (final (e, task) in visible)
                   CheckboxListTile(
                     title: Text(task['name']),
-                    subtitle: Text(e.title),
+                    subtitle: Text(contextFor(e)),
                     value: task['done'] == true,
                     onChanged: (v) => r(() => task['done'] = v == true),
                   ),
@@ -172,78 +224,81 @@ extension _RoutineHome on _HomeState {
             child: const Text('Ver todas as tarefas'),
           ),
       ],
+      if (!syncFailed && lastSync != null) ...[
+        if (tasks.isNotEmpty) const SizedBox(height: 10),
+        _nextBreak(items, now),
+      ],
       const SizedBox(height: 14),
-      for (final pair in [
-        [
-          _shortcut(
-            Icons.calendar_month_outlined,
-            'Planejar semana',
-            const Color(0xff6cafff),
-            _plan,
-          ),
-          _shortcut(
-            Icons.favorite_border,
-            'Agenda a dois',
-            const Color(0xffff859e),
-            _couple,
-          ),
-        ],
-        [
-          _shortcut(
-            Icons.flight_takeoff,
-            'Minhas viagens',
-            const Color(0xff63d3a9),
-            _trips,
-          ),
-          _shortcut(
+      Material(
+        color: th.panelSolid,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            _routineAction(
+              Icons.calendar_month_outlined,
+              'Planejar semana',
+              'Horários livres nos próximos 7 dias',
+              _plan,
+              tint: const Color(0xff6cafff),
+            ),
+            _routineAction(
+              Icons.luggage_outlined,
+              'Minhas viagens',
+              nextTrip == null
+                  ? 'Ver roteiros e organizar gastos'
+                  : '${nextTrip.covers(now) ? "Em andamento" : _routineDay(nextTrip.start, now)} · ${nextTrip.title}',
+              _trips,
+              tint: const Color(0xff63d3a9),
+            ),
+            _routineAction(
+              Icons.favorite_border,
+              'Agenda a dois',
+              'Ver quando os dois estão livres',
+              _couple,
+              tint: const Color(0xffff859e),
+            ),
+          ],
+        ),
+      ),
+      ExpansionTile(
+        key: const ValueKey('routineMore'),
+        title: const Text('Mais opções'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: Icon(Icons.more_horiz, color: fgSoft),
+        children: [
+          _routineAction(
             Icons.mic_none_rounded,
             'Criar por voz',
-            const Color(0xffffad66),
+            'Ditar um pedido e conferir o texto',
             _speak,
           ),
-        ],
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: pair.first),
-                const SizedBox(width: 10),
-                Expanded(child: pair.last),
-              ],
-            ),
+          _routineAction(
+            Icons.auto_awesome,
+            'Preparar pedido para o Muse',
+            'Usar seus horários livres no pedido',
+            _prepareMuse,
           ),
-        ),
-      _link(
-        Icons.auto_awesome,
-        'Preparar pedido para o Muse',
-        'Revisar e copiar horários livres',
-        _prepareMuse,
-      ),
-      const Divider(),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.date_range, color: gold),
-        title: const Text('Período da agenda'),
-        subtitle: Text('$period · $year'),
-        onTap: _routinePeriod,
-        trailing: const Icon(Icons.expand_more),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.library_add_check_outlined, color: gold),
-        title: const Text('Editar em lote'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: _bulk,
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.restore, color: gold),
-        title: const Text('Histórico e lixeira'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: _history,
+          ?summary,
+          _routineAction(
+            Icons.date_range,
+            'Período da agenda',
+            '$period · $year',
+            _routinePeriod,
+          ),
+          _routineAction(
+            Icons.library_add_check_outlined,
+            'Editar em lote',
+            'Alterar vários eventos de uma vez',
+            _bulk,
+          ),
+          _routineAction(
+            Icons.restore,
+            'Histórico e lixeira',
+            'Consultar ou recuperar eventos',
+            _history,
+          ),
+        ],
       ),
     ];
   }

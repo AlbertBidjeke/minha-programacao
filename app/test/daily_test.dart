@@ -107,6 +107,7 @@ void main() {
       events: [f.ev(today(), title: 'Projeto confidencial')],
     );
     await tap(t, 'Rotina');
+    await tap(t, 'Mais opções');
     await tap(t, 'Preparar pedido para o Muse');
     final request = t
         .widget<TextField>(find.byType(TextField))

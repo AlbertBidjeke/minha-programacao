@@ -249,6 +249,8 @@ void main() {
     );
     await t.tap(find.text('Rotina'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Mais opções'));
+    await t.pumpAndSettle();
     await t.ensureVisible(find.text('Resumo'));
     await t.pumpAndSettle();
     await t.tap(find.text('Resumo'));

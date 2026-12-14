@@ -4,7 +4,7 @@ Na tela **Hoje**, toque em **Abrir o Muse** para abrir o aplicativo externo. O a
 
 O céu de **Hoje** acompanha o relógio do celular. Das 6h às 18h, o sol atravessa a paisagem. À noite aparecem a lua e as estrelas. Os horários são ilustrativos e dispensam localização. A animação respeita a preferência de movimento reduzido.
 
-Toque em **Falar** ao lado de **Abrir o Muse** ou em **Rotina → Criar por voz**. Diga “Dentista amanhã às três da tarde”. Confira a frase e corrija o que precisar. O serviço de voz do Android pode usar a internet para transcrever o áudio. O app recebe o texto.
+Toque em **Falar** ao lado de **Abrir o Muse** ou em **Rotina → Mais opções → Criar por voz**. Diga “Dentista amanhã às três da tarde”. Confira a frase e corrija o que precisar. O serviço de voz do Android pode usar a internet para transcrever o áudio. O app recebe o texto.
 
 - Se o Muse aceitar compartilhamento de texto, toque em **Enviar ao Muse** e conclua o envio no Android. Caso contrário, use **Copiar e abrir o Muse** e cole a frase lá. Confira o resultado no Muse. Esse caminho não cria outro compromisso na agenda.
 - Para agendar aqui, escolha **Revisar na agenda** quando o app identificar a data e o horário. Confira os detalhes e salve.
@@ -19,7 +19,7 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 
 - Em **Calendário** ou **Rotina**, toque em **Compartilhar** ao lado de **Novo evento**. Confira a prévia e selecione o formato antes de enviar.
 - Em **Calendário**, toque no período entre as setas para ir a uma data. Toque em um dia ocupado para ver os compromissos ou criar outro no mesmo dia.
-- Em **Rotina**, toque na sugestão de horário para ver o dia ou no **+** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. Marque as tarefas dos próximos sete dias ali mesmo. Para uma série recorrente, cada tarefa aparece uma vez.
+- Em **Rotina**, toque na sugestão de horário para ver o dia ou em **Agendar** para abrir o formulário. A sugestão respeita a duração, os dias úteis e a margem definidos em Planejar semana. A lista de tarefas dos próximos sete dias mostra primeiro o que falta fazer, com o dia e o compromisso. Toque na caixinha para concluir. Para uma série recorrente, cada tarefa aparece uma vez.
 
 ## Como usar a agenda
 
@@ -27,8 +27,8 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 - **Muse** abre o aplicativo externo com um toque. Se ele gravar um evento em uma agenda sincronizada e visível no Android, volte ao app para conferir. Puxe a tela para atualizar se a sincronização ainda estiver em andamento.
 - **Calendário** alterna entre dia, semana e mês. Quem usa o perfil de lista vê Lista no lugar de Mês. Na linha do tempo, arraste os pontos para mover um compromisso ou as setas para mudar a duração em passos de 15 minutos. Também é possível tocar no compromisso e usar os botões de ajuste. Confira a data e confirme. Use o editor do celular para séries e convites.
 - **Rotina → Minhas viagens** agrupa os dias seguidos. Em Organizar, adicione tarefas sugeridas, vincule documentos ou registre despesas. Esses dados ficam no celular e são compartilhados pelas ocorrências da mesma série.
-- **Rotina → Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
-- **Rotina → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Use **Enviar ao Muse** quando disponível ou **Copiar e abrir o Muse** e cole o pedido lá. Para simplesmente abrir o Muse, use o botão de Hoje.
+- **Rotina → Mais opções → Resumo** reúne os indicadores do período. A engrenagem abre **Ajustes**. Em **Agenda padrão**, escolha a conta para novos eventos. Se ela ficar indisponível, confira a alternativa na confirmação. Cancelar a confirmação mantém o formulário aberto.
+- **Rotina → Mais opções → Preparar pedido para o Muse** gera um texto editável com a data e os intervalos livres, sem títulos e locais. Use **Enviar ao Muse** quando disponível ou **Copiar e abrir o Muse** e cole o pedido lá. Para simplesmente abrir o Muse, use o botão de Hoje.
 
 ## Personalize o app
 
@@ -49,11 +49,11 @@ Você pode usar a agenda sem configurar nada. As opções de aparência ficam em
 | 08 | Na grade de meses, toque num dia livre para criar. Para remarcar, segure um dia com evento e solte sobre a nova data. Confira a mudança. |
 | 09 | Duplicar evento abre uma cópia dos dados básicos para edição. |
 | 10 | No formulário, escolha um modelo ou salve um novo para reutilizar neste celular. |
-| 11 | Rotina → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |
+| 11 | Rotina → Mais opções → Editar em lote permite escolher cartões para categoria ou favorito. Para mudar as datas, selecione até 40 eventos individuais sem convidados e use ±1 ou ±7 dias. A confirmação altera as agendas sincronizadas. |
 | 12 | Em Personalizar cartão, crie uma categoria com nome, cor e ícone. |
 | 13 | No evento, abra Tarefas, anexos e despesas para criar e marcar tarefas. |
 | 14 | Vincule um arquivo pelo seletor do Android. É uma referência local. Mover ou apagar o arquivo pode invalidá-la. |
-| 15 | Ative Histórico e lixeira antes de editar. Guarda até 30 versões locais. Recuperar abre uma cópia com nome, local e horários. Não recupera convites, anexos, lembretes ou o identificador antigo. |
+| 15 | Ative Rotina → Mais opções → Histórico e lixeira antes de editar. Guarda até 30 versões locais. Recuperar abre uma cópia com nome, local e horários. Não recupera convites, anexos, lembretes ou o identificador antigo. |
 | 16 | Em Criar por voz, experimente “Consulta amanhã às 14h por 45 min em Recife” ou “Almoço 20/12 às 12:30”. Também aceita dias da semana, como “Dentista terça às 9h”. Se hoje for terça, o app usa a próxima terça. Confira a data antes de salvar. |
 
 ## Planeje os próximos dias
