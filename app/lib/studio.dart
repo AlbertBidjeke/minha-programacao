@@ -147,7 +147,7 @@ extension _Studio on _HomeState {
                 ChoiceChip(
                   label: Text(v),
                   selected: view == v,
-                  onSelected: (_) => r(() => view = v),
+                  onSelected: (_) => r(() {view = v;agendaMode=2;}),
                 ),
             ],
           ),
@@ -212,6 +212,7 @@ extension _Studio on _HomeState {
                   look.showHero = p['showHero'] ?? look.showHero;
                   groupSize = p['size'];
                   view = p['view'];
+                  agendaMode=2;
                   swipe = p['swipe'];
                   drag = p['drag'];
                   prefs?.setStringList('hidden', ids);

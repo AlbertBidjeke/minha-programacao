@@ -27,8 +27,20 @@ extension _WidgetBridge on _HomeState {
     return changed;
   }
 
+  // Share only resolved marker colors and IDs, never the titles or locations.
+  Map<String, int> _widgetMarkers() {
+    final now = today();
+    final from = plusDays(now, -35), until = plusDays(now, 92);
+    return {
+      for (final e in events)
+        if (!e.lastDay.isBefore(from) && e.startDay.isBefore(until))
+          e.styleKey: e.color.toARGB32(),
+    };
+  }
+
   String get _dailyData => jsonEncode({
     'tasks': _taskLists(local),
+    'markers': _widgetMarkers(),
     'from': _from,
     'until': _until,
     'pair': local['pair'] ?? [],
@@ -61,7 +73,7 @@ extension _WidgetBridge on _HomeState {
       _changeTab(1);
       _jumpDay(d);
     } else if (action == 'today' || action == 'new') {
-      _changeTab(0);
+      _changeTab(0, todayOnly: true);
       if (action == 'new' && ModalRoute.of(context)?.isCurrent == true) {
         _newEvent();
       }
@@ -107,7 +119,7 @@ extension _WidgetBridge on _HomeState {
           saveForecast: (data) {
             local['forecast'] = data;
             _persist();
-              Navigator.pop(c);
+            Navigator.pop(c);
             _toast('Previsão do widget atualizada.');
           },
         ),

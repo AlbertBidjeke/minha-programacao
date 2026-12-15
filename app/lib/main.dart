@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'day_timeline.dart';
-import 'day_sky.dart';
+import 'design.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'week.dart';
 import 'planning.dart';
@@ -68,6 +68,9 @@ class AgendaApp extends StatelessWidget {
           theme: ThemeData(
             colorScheme: scheme, useMaterial3: true,
             fontFamily: 'Inter',
+            filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(shape:AppRadius.shape,minimumSize:const Size(0,AppSpacing.tap),textStyle:const TextStyle(fontFamily:"Inter",fontSize:14,fontWeight:FontWeight.w600))),
+            textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(shape:AppRadius.shape,minimumSize:const Size(0,AppSpacing.tap),textStyle:const TextStyle(fontFamily:"Inter",fontSize:14,fontWeight:FontWeight.w600))),
+            navigationBarTheme:NavigationBarThemeData(labelTextStyle:WidgetStateProperty.resolveWith((states)=>TextStyle(fontFamily:"Inter",color:states.contains(WidgetState.selected)?gold:fgSoft,fontSize:12,fontWeight:FontWeight.w600)),iconTheme:WidgetStateProperty.resolveWith((states)=>IconThemeData(color:states.contains(WidgetState.selected)?gold:fgSoft,size:21))),
             scaffoldBackgroundColor: th.bg[1],
             appBarTheme:AppBarTheme(backgroundColor:th.bg[1],foregroundColor:fg,centerTitle:false,scrolledUnderElevation:0,titleTextStyle:serif(25)),
             inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:fg.withValues(alpha:.055),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide(color:gold,width:1.5))),
@@ -91,6 +94,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   SharedPreferences? prefs;
   String perm = 'loading'; // loading | granted | ask | blocked
   bool _writing = false, _listening=false;
+  void _setListening(bool value)=>setState(()=>_listening=value);
   List<String> homeOrder=initialOrder;
   int groupSize=4;
  String view='Completa';
@@ -139,15 +143,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   UpdateInfo? upd;
   String updState = 'idle'; // idle | downloading | permission
   int tab = 0, selectedDay = 0;
-  int agendaMode=2;
+  int agendaMode=1;
   DateTime? focusDate;
   Timer? clock;
   DateTime lastDay=today();
-  void _changeTab(int i) {
+  void _changeTab(int i,{bool todayOnly=false}) {
 
     if (scroll.hasClients) scroll.jumpTo(0);
-    setState(() { tab = i; selectedDay = 0; });
-    if (i == 0) _goToday();
+    final day=tab==1?_focused:plusDays(_anchor,selectedDay);
+    final offset=daysBetween(_anchor,day);
+    final reset=todayOnly||(i==0 && tab==0);
+    setState((){
+      tab=i;
+      selectedDay=reset||offset<0||offset>6?0:offset;
+    });
+    if(i==1) {
+      _jumpDay(day);
+    } else if(i==0) {
+      _goToday();
+    }
   }
 
   String? updPath;
@@ -202,6 +216,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     look.load(prefs!);
  try{local=jsonDecode(prefs!.getString('studio')??'{}');} on FormatException {local={};}
  view=local['view']??view;
+ if(view!='Completa')agendaMode=2;
  drag=local['drag']??true;
  swipe=local['swipe']??true;
     groupSize=prefs!.getInt('groupSize')??4;
@@ -754,13 +769,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         title: Text(meses[m.month - 1]), trailing: Text('${DateTime(m.year,m.month+1,0).day - byDay.keys.where((k) => k.startsWith("${m.year}-${pad(m.month)}-")).length} dias', style: TextStyle(color: gold, fontSize: 18))),
                   ])),
                   ]) : null;
+    final focus=tab==1?_focused:plusDays(anchor,selectedDay);
+    final margin=AppSpacing.margin(context);
     return Scaffold(
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab, onDestinationSelected: _changeTab,
-        backgroundColor: th.panelSolid, indicatorColor: gold.withValues(alpha: .23),
+        backgroundColor: th.panelSolid, indicatorColor: AppColors.soft,
         height: 72,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Hoje'),
+          NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), selectedIcon: Icon(Icons.wb_sunny), label: 'Hoje'),
           NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Calendário'),
           NavigationDestination(icon: Icon(Icons.checklist_rounded), selectedIcon:Icon(Icons.checklist_rounded),label:'Rotina'),
         ],
@@ -774,17 +791,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             child: ListView(
               controller: scroll,
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(14, 10, 14, 30 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.only(bottom: 30 + MediaQuery.paddingOf(context).bottom),
               children: [
-                if (tab == 0)
-                  _greetingBar(now)
-                else if(tab==2 && !demo) _routineHeader(now)
-                else
-                  Header(start:start, heading:tab==1?'Calendário':'Minha rotina',
-                    calendar:tab==1, compact:true,tagline:'',onPrev:()=>_shift(-1),
-                    onNext:()=>_shift(1),onToday:_goToday,onMenu:_menu,onShare:share,onSearch:_search),
-                if (tab == 0 && !demo)
-                  HomeMuseBar(open:_openMuse, speak:_speak),
+                AgendaHeader(now:now,
+                  title:tab==1?'Calendário':tab==2?'Rotina':selectedDay==0?_greeting(now.hour):'Seu dia',
+                  date:tab==1?'${_dateLine(focus)}${focus.year==now.year?"":" de ${focus.year}"}':_dateLine(focus),settings:_menu,pick:tab==1?_pickDate:null,
+                  refresh:tab==0&&!demo&&!syncFailed&&!syncing?_check:null,search:tab==0?null:_search),
+                ...<Widget>[
                 if (!demo && (syncFailed || syncing))
                   SyncBar(lastSync: lastSync, busy: syncing, failed: syncFailed, onRefresh: _check),
                 if (demo) _demoBar(),
@@ -792,6 +805,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (tab == 0) ...[
                   if(covered)...[
                    if(homeOrder.contains('week'))_strip(evs,anchor),
+                  ],
+                  if(!demo) HomeMuseBar(open:_openMuse,speak:_speak,listening:_listening),
+                  if(covered)...[
                    _todayList(evs,anchor,now),
                    if(!demo&&newIds.isNotEmpty&&homeOrder.contains('new'))_newCard(evs),
                    if(selectedDay==0&&next!=null&&look.showHero&&homeOrder.contains('next')&&!next.covers(anchor)&&!next.covers(plusDays(anchor,1)))
@@ -814,14 +830,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (covered && tab == 1) ...[
                   _modes(),
                   if(agendaMode!=2)...[
-                    _calendarActions(evs,now),
-                    _dayOrWeek(evs,now),
-                  ] else ..._monthView(evs,inRange,byDay,now),
+                    _dayOrWeek(evs,now,share),
+                  ] else ..._monthView(evs,inRange,byDay,now,share),
                 ],
                 if(tab==2)...[
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
                   if(!demo)..._routineItems(evs,now,summary,share) else ?summary,
                 ],
+                ].map((child)=>Padding(padding:EdgeInsets.symmetric(horizontal:margin),child:child)),
               ],
             ),
           ),

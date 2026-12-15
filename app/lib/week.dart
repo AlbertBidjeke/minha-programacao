@@ -1,20 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'design.dart';
+import 'look.dart';
 import 'model.dart';
-import 'widgets.dart';
 
-class WeekView extends StatelessWidget {
+class DaySelector extends StatelessWidget {
   final DateTime anchor;
   final int selected;
-  final String heading;
-  final Color Function(CalEvent)? indicator;
   final List<CalEvent> events;
   final ValueChanged<int> onSelect;
-
-  const WeekView({
+  const DaySelector({
     super.key,
-    this.heading = 'Próximos 7 dias',
-    this.indicator,
     required this.anchor,
     required this.selected,
     required this.events,
@@ -23,107 +19,129 @@ class WeekView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = List.generate(
-      7,
-      (i) => DateTime(anchor.year, anchor.month, anchor.day + i),
+    final scale = MediaQuery.textScalerOf(context);
+    // Measure actual glyphs, including fallback fonts and accessibility scaling.
+    final ruler = TextPainter(
+      textDirection: TextDirection.ltr,
+      textScaler: scale,
     );
-    final entries = [
-      for (final day in days) events.where((e) => e.covers(day)).toList(),
-    ];
+    double width(String text, TextStyle style) {
+      ruler.text = TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      );
+      ruler.layout();
+      return ruler.width;
+    }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(heading, style: serif(21))),
-            Text(
-              '${pad(anchor.day)}/${pad(anchor.month)} – ${pad(days.last.day)}/${pad(days.last.month)}',
-              style: TextStyle(color: fgSoft, fontSize: 13),
+    final minWidth =
+        [
+          for (final label in dsem)
+            width(
+              label,
+              const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            for (var i = 0; i < 7; i++)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Semantics(
-                    button: true,
-                    selected: selected == i,
-                    label:
-                        '${days[i].day} de ${meses[days[i].month - 1]}, ${entries[i].length} compromissos',
-                    child: ExcludeSemantics(
-                      child: Material(
-                        color: selected == i ? gold : panelColor,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => onSelect(i),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 10,
-                              horizontal: 2,
+          width('00', AppTypography.title),
+          width('28', AppTypography.title),
+        ].reduce((a, b) => a > b ? a : b) +
+        2;
+    ruler.dispose();
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = c.maxWidth / 7 >= minWidth
+            ? 7
+            : c.maxWidth / 4 >= minWidth
+            ? 4
+            : 3;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            runSpacing: 4,
+            children: [
+              for (int i = 0; i < 7; i++)
+                Builder(
+                  builder: (context) {
+                    final d = DateTime(
+                      anchor.year,
+                      anchor.month,
+                      anchor.day + i,
+                    );
+                    final count = events.where((e) => e.covers(d)).length;
+                    final active = selected == i;
+                    final color = active ? th.onAccent : th.fg;
+                    return SizedBox(
+                      width: c.maxWidth / cols,
+                      child: Semantics(
+                        selected: active,
+                        button: true,
+                        excludeSemantics: true,
+                        onTap: () => onSelect(i),
+                        label:
+                            '${d.day} de ${meses[d.month - 1]}, ${dsem[d.weekday - 1]}, ${count == 1 ? "1 compromisso" : "$count compromissos"}',
+                        child: AnimatedContainer(
+                          duration: motionTime(context, 160),
+                          decoration: BoxDecoration(
+                            color: active ? th.accent : Colors.transparent,
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.control,
                             ),
-                            child: Column(
-                              children: [
-                                FittedBox(
-                                  child: Text(
-                                    dsem[days[i].weekday - 1],
-                                    style: TextStyle(
-                                      color: selected == i ? onAccent : fgSoft,
-                                      fontSize: 12,
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: () => onSelect(i),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.control,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 7,
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      dsem[d.weekday - 1],
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: active
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: active ? color : th.fgSoft,
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                FittedBox(
-                                  child: Text(
-                                    pad(days[i].day),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: selected == i ? onAccent : fg,
-                                      fontSize: 18,
+                                    Text(
+                                      '${d.day}',
+                                      style: AppTypography.title.copyWith(
+                                        color: color,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 4),
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: count == 0
+                                            ? Colors.transparent
+                                            : active
+                                            ? color
+                                            : th.accent,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 7),
-                                SizedBox(
-                                  height: 5,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      for (final e in entries[i].take(3))
-                                        Container(
-                                          width: 5,
-                                          height: 5,
-                                          margin: const EdgeInsets.symmetric(
-                                            horizontal: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: selected == i
-                                                ? onAccent
-                                                : indicator?.call(e) ?? e.color,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
-              ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

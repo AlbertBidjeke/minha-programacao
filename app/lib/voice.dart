@@ -3,20 +3,20 @@ part of 'main.dart';
 extension _Voice on _HomeState {
   Future<void> _speak() async {
     if (_listening || demo) return;
-    _listening = true;
+    _setListening(true);
     String? heard;
     try {
       heard = await _ch.invokeMethod<String>('listen');
     } catch (_) {
       if (mounted) {
+        _setListening(false);
         await _voiceRetry(
           'Confira se há um serviço de voz ativo no Android e se ele pode usar o microfone.',
         );
       }
       return;
-    } finally {
-      _listening = false;
     }
+    if (mounted) _setListening(false);
     if (!mounted || heard == null) return;
     if (heard.trim().isEmpty) {
       await _voiceRetry('Não consegui ouvir o pedido.');

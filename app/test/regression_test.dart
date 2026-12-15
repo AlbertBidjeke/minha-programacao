@@ -170,14 +170,16 @@ void main() {
     await start(t, h: 2200);
     await t.tap(find.text('Calendário'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Mês'));
+    await t.pumpAndSettle();
     for (int i = 0; i < 13; i++) {
       await t.tap(find.bySemanticsLabel('Próximo mês'));
       await t.pumpAndSettle();
     }
     final last = calls.lastWhere((c) => c.method == 'events');
     final end = DateTime.fromMillisecondsSinceEpoch(last.arguments['to']);
-    final header = t.widget<Header>(find.byType(Header));
-    expect(end.isAfter(header.start), true);
+    final header = t.widget<MonthPanel>(find.byType(MonthPanel));
+    expect(end.isAfter(header.month), true);
   });
   testWidgets('série nova deve indicar próxima ocorrência e não a passada', (
     t,

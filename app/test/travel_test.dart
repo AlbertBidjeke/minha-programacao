@@ -86,10 +86,10 @@ void main() {
         f.ev(day.add(const Duration(days: 6)), id: 3, title: 'Voo de volta'),
       ],
     );
-    final speak = find.text('Falar').hitTestable();
+    final speak = find.text('Falar com o Muse').hitTestable();
     expect(
       t.getCenter(speak).dy,
-      closeTo(t.getCenter(find.text('Abrir o Muse')).dy, 2),
+      closeTo(t.getCenter(find.text('Abrir Muse')).dy, 2),
     );
     await t.tap(find.text('Roteiro'));
     await t.pumpAndSettle();

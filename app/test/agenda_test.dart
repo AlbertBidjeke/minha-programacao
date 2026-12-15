@@ -80,16 +80,18 @@ void main() {
     expect(find.byType(DailyEntry), findsOneWidget);
     await tester.tap(find.text('Calendário'));
     await tester.pumpAndSettle();
-    final first = tester.widget<Header>(find.byType(Header)).start;
+    await tester.tap(find.text('Mês'));
+    await tester.pumpAndSettle();
+    final first = tester.widget<MonthPanel>(find.byType(MonthPanel)).month;
     await tester.tap(find.bySemanticsLabel('Próximo mês'));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<Header>(find.byType(Header)).start,
+      tester.widget<MonthPanel>(find.byType(MonthPanel)).month,
       DateTime(first.year, first.month + 1),
     );
     await tester.tap(find.text('Mês atual'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Header>(find.byType(Header)).start, first);
+    expect(tester.widget<MonthPanel>(find.byType(MonthPanel)).month, first);
     await tester.tap(find.text('Hoje').last);
     await tester.pumpAndSettle();
     fail = true;

@@ -117,7 +117,7 @@ void main() {
       );
       expect(find.text('Minha rotina'), findsNothing);
       expect(
-        find.text('Abrir o Muse'),
+        find.text('Abrir Muse'),
         tab == 'Hoje' ? findsOneWidget : findsNothing,
       );
       for (final label in [
@@ -144,7 +144,7 @@ void main() {
   ) async {
     await fixture.start(t, width: 320, h: 568, homeOrder: ['week']);
     expect(find.text('Minha rotina'), findsNothing);
-    final muse = find.text('Abrir o Muse').hitTestable();
+    final muse = find.text('Abrir Muse').hitTestable();
     expect(muse, findsOneWidget);
     await t.tap(muse);
     await t.pumpAndSettle();

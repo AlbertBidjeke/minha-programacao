@@ -1,7 +1,7 @@
 name: minha_programacao
 description: "Agenda pessoal com planejamento, viagens e widgets."
 publish_to: 'none'
-version: 2.5.0+17
+version: 3.0.0+18
 
 environment:
   sdk: ^3.14.2
@@ -20,7 +20,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/routine/
     - assets/fonts/inter-OFL.txt
     - assets/fonts/caveat-OFL.txt
     - assets/fonts/dmserifdisplay-OFL.txt

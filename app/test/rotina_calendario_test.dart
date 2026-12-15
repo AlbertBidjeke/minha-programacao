@@ -61,6 +61,7 @@ void main() {
       await tap(t, 'Rotina');
       expect(find.text('Comprar bilhete'), findsOneWidget);
       await tap(t, 'Comprar bilhete');
+      await tap(t, 'Concluídas (1)');
       expect(
         t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
         isTrue,
@@ -94,6 +95,8 @@ void main() {
     await tap(t, dsem[plusDays(today(), 1).weekday - 1]);
     expect(find.text('3 de 4 tarefas feitas'), findsOneWidget);
     expect(find.textContaining('Dentista'), findsOneWidget);
+    expect(find.text('A'), findsNothing);
+    await tap(t, 'Concluídas (3)');
     expect(
       t.getTopLeft(find.text('Levar exames')).dy,
       lessThan(t.getTopLeft(find.text('A')).dy),
@@ -142,6 +145,7 @@ void main() {
       final day = DateTime(today().year, today().month, 8);
       await f.start(t, events: [f.ev(day)]);
       await tap(t, 'Calendário');
+      await tap(t, 'Mês');
       await tap(t, '8');
       expect(find.text('Ver dia'), findsOneWidget);
       await tap(t, 'Novo evento');

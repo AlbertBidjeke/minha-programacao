@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'model.dart';
+import 'design.dart';
 import 'planning.dart';
 import 'routine.dart';
 import 'widgets.dart';
@@ -92,7 +93,7 @@ class DayTimeline extends StatelessWidget {
   final TimeChange? change;
   final GapTap? create;
   final String? featured;
-  final Color Function(CalEvent)? indicator;
+  final bool editing;
   const DayTimeline({
     super.key,
     required this.day,
@@ -104,20 +105,29 @@ class DayTimeline extends StatelessWidget {
     this.from = 9,
     this.until = 18,
     this.featured,
-    this.indicator,
+    this.editing = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final list = events.where((e) => e.covers(day)).toList();
-    final conflicts = conflictingEvents(list);
+    final conflicts = conflictingEvents(list).toSet();
+    final upcoming = sameDay(day, now)
+        ? list.where((x) => !x.allDay && x.start.isAfter(now)).firstOrNull
+        : null;
     final entries = <(DateTime, Widget)>[];
     for (final e in list) {
       entries.add((
         e.start,
         _EventLine(
           key: ValueKey(e.id),
-          accent: indicator?.call(e) ?? e.color,
+          current:
+              sameDay(day, now) &&
+              !e.allDay &&
+              !now.isBefore(e.start) &&
+              now.isBefore(e.end),
+          editing: editing,
+          badge: e == upcoming ? countdown(e, now) : null,
           event: e,
           open: open,
           change: e.allDay ? null : change,
@@ -142,7 +152,7 @@ class DayTimeline extends StatelessWidget {
             child: Row(
               children: [
                 SizedBox(
-                  width: 56,
+                  width: AgendaRow.axis(context) - 6,
                   child: Text(
                     hm(start),
                     style: TextStyle(color: fgSoft, fontSize: 13),
@@ -163,7 +173,7 @@ class DayTimeline extends StatelessWidget {
         ),
       ));
     }
-    if (sameDay(day, now)) {
+    if (editing && sameDay(day, now)) {
       entries.add((
         now,
         Padding(
@@ -171,7 +181,7 @@ class DayTimeline extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 56,
+                width: AgendaRow.axis(context) - 6,
                 child: Text(
                   hm(now),
                   style: TextStyle(
@@ -201,11 +211,6 @@ class DayTimeline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${dsem[day.weekday - 1]}, ${day.day} de ${meses[day.month - 1].toLowerCase()}',
-          style: serif(22),
-        ),
-        const SizedBox(height: 6),
-        Text(
           dayBrief(list, day, from, until, now: sameDay(day, now) ? now : null),
           style: TextStyle(fontSize: 13, color: fgSoft),
         ),
@@ -213,7 +218,7 @@ class DayTimeline extends StatelessWidget {
         Stack(
           children: [
             Positioned(
-              left: 61,
+              left: AgendaRow.axis(context) - .5,
               top: 0,
               bottom: 0,
               child: ColoredBox(
@@ -230,13 +235,16 @@ class DayTimeline extends StatelessWidget {
 }
 
 class _EventLine extends StatefulWidget {
-  final Color accent;
+  final bool editing, current;
+  final String? badge;
   final CalEvent event;
   final ValueChanged<CalEvent> open;
   final TimeChange? change;
   final bool conflict, featured;
   const _EventLine({
-    required this.accent,
+    required this.editing,
+    required this.current,
+    required this.badge,
     super.key,
     required this.event,
     required this.open,
@@ -249,6 +257,7 @@ class _EventLine extends StatefulWidget {
 }
 
 class _EventLineState extends State<_EventLine> {
+  bool expanded = false;
   double offset = 0;
   bool? resizing;
   int get steps => (offset / 18).round();
@@ -300,93 +309,28 @@ class _EventLineState extends State<_EventLine> {
       resizing == null ? 0 : steps,
       resizing == true,
     );
-    final emphasis = widget.conflict ? gold : widget.accent;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => widget.open(e),
-            child: SizedBox(
-              width: 56,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    e.allDay ? 'Dia todo' : hm(a),
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (!e.allDay)
-                    Text(hm(b), style: TextStyle(color: fgSoft, fontSize: 12)),
-                ],
-              ),
+    return AgendaRow(
+      time: e.allDay ? 'Dia todo' : hm(a),
+      end: e.allDay ? null : hm(b),
+      color: e.color,
+      title: widget.featured ? 'Em andamento' : e.title,
+      place: widget.featured ? null : e.location,
+      current: widget.current,
+      badge: widget.badge,
+      detail: !e.allDay && (resizing != null || !sameDay(a, b))
+          ? '${dateBR(a)} · ${hm(a)} – ${sameDay(a, b) ? "" : dateBR(b)} ${hm(b)} · ${elapsedLabel(b.difference(a).inMinutes)}'
+          : null,
+      open: () => widget.open(e),
+      conflict: widget.conflict,
+      trailing: widget.change == null
+          ? null
+          : widget.editing || expanded
+          ? Column(children: [handle(false), handle(true)])
+          : IconButton(
+              tooltip: 'Ajustar horário',
+              icon: Icon(Icons.more_horiz, color: fgSoft),
+              onPressed: () => setState(() => expanded = true),
             ),
-          ),
-          Icon(Icons.circle, size: 12, color: emphasis),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: Color.lerp(
-                panelColor,
-                emphasis,
-                resizing == null ? .09 : .23,
-              ),
-              borderRadius: BorderRadius.circular(14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => widget.open(e),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                          horizontal: 12,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.featured ? 'Em andamento' : e.title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: fg,
-                              ),
-                            ),
-                            if (e.location.isNotEmpty && !widget.featured)
-                              Text(
-                                e.location,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: fgSoft, fontSize: 13),
-                              ),
-                            if (widget.conflict)
-                              Text(
-                                'Conflito',
-                                style: TextStyle(color: gold, fontSize: 12),
-                              ),
-                            if (!e.allDay &&
-                                (resizing != null || !sameDay(a, b)))
-                              Text(
-                                '${dateBR(a)} · ${hm(a)} – ${sameDay(a, b) ? "" : "${dateBR(b)} "}${hm(b)} · ${elapsedLabel(b.difference(a).inMinutes)}',
-                                style: TextStyle(color: fgSoft, fontSize: 12),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (widget.change != null)
-                    Column(children: [handle(false), handle(true)]),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

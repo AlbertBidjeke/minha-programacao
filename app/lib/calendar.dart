@@ -1,86 +1,109 @@
 part of 'main.dart';
 
 extension _Calendar on _HomeState {
-  Widget _monthNavigation() => Row(
+  Widget _monthNavigation() {
+    final back = IconButton(
+      onPressed: () => _shift(-1),
+      icon: const Icon(Icons.chevron_left, semanticLabel: 'Mês anterior'),
+    );
+    final forward = IconButton(
+      onPressed: () => _shift(1),
+      icon: const Icon(Icons.chevron_right, semanticLabel: 'Próximo mês'),
+    );
+    final title = TextButton(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: _pickDate,
+      child: Text(
+        '${meses[start.month - 1]} ${start.year}',
+        textAlign: TextAlign.center,
+        style: AppTypography.section,
+      ),
+    );
+    final today = TextButton(
+      onPressed: _goToday,
+      child: const Text('Mês atual'),
+    );
+    final compact =
+        MediaQuery.sizeOf(context).width < 400 ||
+        MediaQuery.textScalerOf(context).scale(16) > 17;
+    return Column(
+      children: [
+        Row(
+          children: [
+            back,
+            Expanded(child: title),
+            if (!compact) today,
+            forward,
+          ],
+        ),
+        if (compact) today,
+      ],
+    );
+  }
+
+  Widget _createRow(DateTime day, {bool viewDay = false}) => OverflowBar(
+    alignment: MainAxisAlignment.spaceBetween,
     children: [
-      IconButton(
-        onPressed: () => _shift(-1),
-        icon: const Icon(Icons.chevron_left, semanticLabel: 'Mês anterior'),
+      Text(
+        sameDay(day, _anchor) ? 'Hoje' : _weekdays[day.weekday - 1],
+        style: AppTypography.section,
       ),
-      Expanded(
-        child: TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-          ),
-          onPressed: _pickDate,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              children: [
-                Text(
-                  '${meses[start.month - 1]} ${start.year}',
-                  style: serif(21),
-                ),
-                const Icon(Icons.expand_more, size: 19),
-              ],
-            ),
-          ),
+      if (viewDay)
+        TextButton(
+          onPressed: () {
+            agendaMode = 0;
+            _onLook();
+            if (scroll.hasClients) scroll.jumpTo(0);
+          },
+          child: const Text('Ver dia'),
         ),
-      ),
-      TextButton(
-        style: TextButton.styleFrom(
-          backgroundColor: gold.withValues(alpha: .09),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+      if (!demo)
+        TextButton.icon(
+          onPressed: _newEvent,
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Novo evento'),
         ),
-        onPressed: _goToday,
-        child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Mês atual')),
-      ),
-      IconButton(
-        onPressed: () => _shift(1),
-        icon: const Icon(Icons.chevron_right, semanticLabel: 'Próximo mês'),
-      ),
     ],
   );
-
-  Widget _calendarActions(List<CalEvent> items, DateTime now) {
-    if (demo) return const SizedBox.shrink();
-    final small =
-        MediaQuery.sizeOf(context).width < 355 ||
-        MediaQuery.textScalerOf(context).scale(16) > 18;
-    final create = FilledButton.icon(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 46),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-      ),
-      onPressed: _newEvent,
-      icon: const Icon(Icons.add, size: 20),
-      label: const Text('Novo evento'),
+  Widget _calendarActions(
+    List<CalEvent> items,
+    DateTime now,
+    VoidCallback share,
+  ) {
+    final style = TextButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      backgroundColor: AppColors.soft,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
     );
     final free = TextButton.icon(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 46),
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        backgroundColor: Color.alphaBlend(
-          const Color(0xff6fd5a0).withValues(alpha: .2),
-          th.panelSolid,
-        ),
-        foregroundColor: fg,
-      ),
+      style: style,
       onPressed: syncFailed || syncing || lastSync == null
           ? null
           : () => _findTime(items, now),
-      icon: const Icon(Icons.access_time, size: 19),
-      label: Text(small ? 'Livres' : 'Horários livres'),
+      icon: const Icon(Icons.access_time, size: 17),
+      label: const Text('Horários livres', textAlign: TextAlign.center),
     );
+    final send = TextButton.icon(
+      style: style,
+      onPressed: share,
+      icon: const Icon(Icons.share, size: 17),
+      label: const Text('Compartilhar'),
+    );
+    if (demo) return send;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(child: create),
-          const SizedBox(width: 8),
-          Expanded(child: free),
-        ],
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: MediaQuery.textScalerOf(context).scale(16) > 19
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [free, const SizedBox(height: 6), send],
+            )
+          : Row(
+              children: [
+                Expanded(child: free),
+                const SizedBox(width: 8),
+                Expanded(child: send),
+              ],
+            ),
     );
   }
 
@@ -89,6 +112,7 @@ extension _Calendar on _HomeState {
     List<CalEvent> period,
     Map<String, List<CalEvent>> byDay,
     DateTime now,
+    VoidCallback share,
   ) {
     final day = _focused;
     final selected = byDay[dayKey(day)] ?? const <CalEvent>[];
@@ -100,7 +124,7 @@ extension _Calendar on _HomeState {
       byDay: byDay,
       selected: day,
       navigation: navigation,
-      indicator: (e) => _badge(e).$1,
+      indicator: (e) => AppColors.marker(e.color),
       onMove: demo || !drag ? null : _move,
       onTapDay: (d) {
         _jumpDay(d);
@@ -114,6 +138,7 @@ extension _Calendar on _HomeState {
       onTap: _cardOptions,
     );
     return [
+      _calendarActions(items, now, share),
       if (list)
         _monthNavigation()
       else
@@ -126,28 +151,7 @@ extension _Calendar on _HomeState {
                 },
           child: grid(start, navigation: _monthNavigation()),
         ),
-      if (!list) ...[
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(_dateLine(day), style: serif(21)),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                agendaMode = 0;
-                _onLook();
-                if (scroll.hasClients) scroll.jumpTo(0);
-              },
-              child: const Text('Ver dia'),
-            ),
-          ],
-        ),
-      ],
-      _calendarActions(items, now),
+      _createRow(day, viewDay: !list),
       if (!list) ...[
         if (selected.isEmpty)
           Padding(

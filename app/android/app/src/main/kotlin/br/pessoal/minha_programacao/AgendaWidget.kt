@@ -79,7 +79,7 @@ open class AgendaWidget : AppWidgetProvider() {
 
         private fun build(ctx: Context, limit: Int, prefs: org.json.JSONObject, fullGrid: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.agenda_widget)
-            val accent = prefs.optLong("accent", 0xffd8b25c).toInt()
+            val accent = prefs.optLong("accent", 0xffedb9f5).toInt()
             v.setTextColor(R.id.today, accent)
             if (!prefs.has("background")) v.setInt(R.id.root,"setBackgroundResource",R.drawable.widget_bg)
             if (prefs.has("background")) {
@@ -125,6 +125,7 @@ open class AgendaWidget : AppWidgetProvider() {
 
             val active = loaded.filter { it.activeOrFuture(today,now) }
             val styles = org.json.JSONObject(CalendarReader.prefs(ctx).getString("styles","{}")!!)
+            val daily = org.json.JSONObject(CalendarReader.prefs(ctx).getString("daily","{}")!!)
             fun style(e: Ev) = styles.optJSONObject("${e.calendarId}:${e.eventId}")
             val travel = active.filter { isTrip(it, style(it)) }
             val evs = when (mode) {
@@ -190,7 +191,7 @@ open class AgendaWidget : AppWidgetProvider() {
                 if (i >= minOf(limit,evs.size)) { v.setViewVisibility(r[0], View.GONE); return@forEachIndexed }
                 val e = evs[i]
                 v.setViewVisibility(r[0], View.VISIBLE)
-                v.setInt(r[1], "setColorFilter", if(prefs.optBoolean("private")) accent else Palette.forEvent(e))
+                v.setInt(r[1], "setColorFilter", if(prefs.optBoolean("private")) accent else WidgetTheme.visible(WidgetTheme.marker(daily,e,style(e)),true))
                 v.setTextColor(r[4], accent)
                 v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else style(e)?.optString("name").orEmpty().ifBlank { e.title })
                 v.setTextViewText(r[3], (if (mode=="count" && !e.allDay && e.begin>now && e.startDate==today) "Em cerca de ${(e.begin-now+59999)/60000} min" else Fmt.date(e)) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && style(e)?.optBoolean("hide")!=true && e.location.isNotBlank()) " · ${e.location}" else "")

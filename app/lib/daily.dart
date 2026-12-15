@@ -17,68 +17,101 @@ extension _Daily on _HomeState {
     _onLook();
   }
 
-  Widget _modes() => Padding(
-    padding: const EdgeInsets.only(top: 4, bottom: 8),
-    child: SegmentedButton<int>(
-      style: SegmentedButton.styleFrom(
-        backgroundColor: gold.withValues(alpha: .055),
-        foregroundColor: fg,
-        selectedBackgroundColor: gold,
-        selectedForegroundColor: onAccent,
-        side: BorderSide.none,
+  Widget _modes() {
+    final day = _focused;
+    final step = agendaMode == 1 ? 7 : 1;
+    final controls = [
+      for (final (i, name) in [
+        'Dia',
+        'Semana',
+        view == 'Lista' ? 'Lista' : 'Mês',
+      ].indexed)
+        Semantics(
+          selected: agendaMode == i,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              backgroundColor: agendaMode == i ? AppColors.soft : null,
+              foregroundColor: agendaMode == i ? gold : fgSoft,
+            ),
+            onPressed: () {
+              agendaMode = i;
+              _onLook();
+            },
+            child: Text(
+              name,
+              style: TextStyle(
+                fontWeight: agendaMode == i ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+    ];
+    final back = IconButton(
+      tooltip: 'Anterior',
+      icon: const Icon(Icons.chevron_left),
+      onPressed: () => _jumpDay(plusDays(day, -step)),
+    );
+    final forward = IconButton(
+      tooltip: 'Próximo',
+      icon: const Icon(Icons.chevron_right),
+      onPressed: () => _jumpDay(plusDays(day, step)),
+    );
+    final large = MediaQuery.textScalerOf(context).scale(16) > 18;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (agendaMode != 2 && !large) back,
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceEvenly,
+                  children: controls,
+                ),
+              ),
+              if (agendaMode != 2 && !large) forward,
+            ],
+          ),
+          if (agendaMode != 2 && (large || !sameDay(day, _anchor)))
+            Row(
+              children: [
+                if (large) back,
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => _jumpDay(_anchor),
+                    child: const Text(
+                      'Voltar a hoje',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                if (large) forward,
+              ],
+            ),
+        ],
       ),
-      showSelectedIcon: false,
-      segments: [
-        const ButtonSegment(value: 0, label: Text('Dia')),
-        const ButtonSegment(value: 1, label: Text('Semana')),
-        ButtonSegment(value: 2, label: Text(view == 'Lista' ? 'Lista' : 'Mês')),
-      ],
-      selected: {agendaMode},
-      onSelectionChanged: (v) {
-        agendaMode = v.first;
-        _onLook();
-      },
-    ),
-  );
-  Widget _dayOrWeek(List<CalEvent> items, DateTime now) {
-    final day = _focused, week = agendaMode == 1, step = week ? 7 : 1;
-    final monday = plusDays(day, 1 - day.weekday);
+    );
+  }
+
+  Widget _dayOrWeek(List<CalEvent> items, DateTime now, VoidCallback share) {
+    final day = _focused, week = agendaMode == 1;
+    final offset = daysBetween(_anchor, day);
+    final first = plusDays(day, -(offset % 7));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            IconButton(
-              tooltip: 'Anterior',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: () => _jumpDay(plusDays(day, -step)),
-            ),
-            Expanded(
-              child: TextButton(onPressed: _pickDate, child: Text(dateBR(day))),
-            ),
-            Flexible(
-              child: TextButton(
-                onPressed: () => _jumpDay(_anchor),
-                child: const Text('Voltar a hoje', textAlign: TextAlign.center),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Próximo',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () => _jumpDay(plusDays(day, step)),
-            ),
-          ],
-        ),
         if (week)
-          WeekView(
-            anchor: monday,
-            indicator: (e) => _badge(e).$1,
-            selected: day.weekday - 1,
+          DaySelector(
+            anchor: first,
+            selected: daysBetween(first, day),
             events: items,
-            onSelect: (i) => _jumpDay(plusDays(monday, i)),
-            heading: 'Semana',
+            onSelect: (i) => _jumpDay(plusDays(first, i)),
           ),
+        _calendarActions(items, now, share),
+        _createRow(day),
         _timeline(day, now, items),
       ],
     );
@@ -99,7 +132,7 @@ extension _Daily on _HomeState {
     from: _from,
     until: _until,
     featured: featured,
-    indicator: (e) => _badge(e).$1,
+    editing: agendaMode == 0,
   );
   Widget _routineLink() => Align(
     alignment: Alignment.centerLeft,

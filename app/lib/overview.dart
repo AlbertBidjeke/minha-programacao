@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
+import 'design.dart';
 import "model.dart";
 import 'planning.dart';
 import 'widgets.dart';
@@ -111,70 +112,107 @@ class DayOptions extends StatelessWidget {
 
 class HomeMuseBar extends StatelessWidget {
   final VoidCallback open, speak;
-  const HomeMuseBar({super.key, required this.open, required this.speak});
+  final bool listening;
+  const HomeMuseBar({
+    super.key,
+    required this.open,
+    required this.speak,
+    required this.listening,
+  });
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Material(
-      color: Color.alphaBlend(gold.withValues(alpha: .12), th.panelSolid),
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final large =
-                MediaQuery.textScalerOf(context).scale(16) > 19 ||
-                constraints.maxWidth < 274;
-            final launch = TextButton.icon(
-              onPressed: open,
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 48),
-                foregroundColor: fg,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              ),
-              icon: const Icon(Icons.auto_awesome, size: 21),
-              label: const Text(
-                'Abrir o Muse',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            );
-            final voice = Tooltip(
-              message: 'Criar por voz',
-              child: FilledButton.icon(
-                onPressed: speak,
-                style: FilledButton.styleFrom(
-                  backgroundColor: gold,
-                  foregroundColor: onAccent,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 8,
-                  ),
-                  minimumSize: const Size(0, 48),
-                ),
-                icon: const Icon(Icons.mic_rounded, size: 22),
-                label: const Text(
-                  'Falar',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-              ),
-            );
-            if (large) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [launch, voice],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(flex: 3, child: launch),
-                Expanded(flex: 2, child: voice),
-              ],
-            );
-          },
+  Widget build(BuildContext context) {
+    final launch = TextButton(
+      onPressed: open,
+      style: TextButton.styleFrom(
+        backgroundColor: AppColors.soft,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        shape: AppRadius.shape,
+        minimumSize: const Size(0, 48),
+      ),
+      child: const Text('Abrir Muse', textAlign: TextAlign.center),
+    );
+    final voice = Tooltip(
+      message: 'Criar por voz',
+      child: FilledButton.icon(
+        onPressed: listening ? null : speak,
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          shape: AppRadius.shape,
+          minimumSize: const Size(0, 48),
+        ),
+        icon: listening
+            ? const _VoiceWave()
+            : const Icon(Icons.mic_none_rounded, size: 20),
+        label: Text(
+          listening ? 'Ouvindo…' : 'Falar com o Muse',
+          textAlign: TextAlign.center,
         ),
       ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child:
+          MediaQuery.textScalerOf(context).scale(16) > 19 ||
+              MediaQuery.sizeOf(context).width < 310
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [voice, const SizedBox(height: 6), launch],
+            )
+          : Row(
+              children: [
+                Expanded(flex: 2, child: voice),
+                const SizedBox(width: 8),
+                Expanded(child: launch),
+              ],
+            ),
+    );
+  }
+}
+
+class _VoiceWave extends StatefulWidget {
+  const _VoiceWave();
+  @override
+  State<_VoiceWave> createState() => _VoiceWaveState();
+}
+
+class _VoiceWaveState extends State<_VoiceWave>
+    with SingleTickerProviderStateMixin {
+  late final pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      pulse.stop();
+    } else {
+      pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: pulse,
+    builder: (_, _) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < 5; i++)
+          Container(
+            width: 2,
+            height:
+                5 +
+                (i.isEven ? pulse.value : 1 - pulse.value) * (i == 2 ? 16 : 10),
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            color: gold,
+          ),
+      ],
     ),
   );
 }
