@@ -37,7 +37,7 @@ void main() {
       width: 340,
       events: [f.ev(now, title: 'Consulta')],
     );
-    expect(find.text('Abrir o Muse').hitTestable(), findsOneWidget);
+    expect(find.text('Abrir Muse').hitTestable(), findsOneWidget);
     expect(find.text('Consulta'), findsOneWidget);
     expect(find.byType(DailyEntry), findsOneWidget);
     expect(find.byType(NavigationDestination), findsNWidgets(3));

@@ -4,21 +4,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:minha_programacao/model.dart';
 import 'package:minha_programacao/planning.dart';
-import 'package:minha_programacao/routine.dart';
+import 'package:minha_programacao/day_sky.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'regression_test.dart' as f;
 
 void main() {
-  test('Ilustrações acompanham o relógio e a conclusão', () {
-    expect(
-      [
-        for (final h in [0, 5, 6, 11, 12, 17, 18, 23]) routineScene(h, false),
-      ],
-      [2, 2, 0, 0, 1, 1, 2, 2],
-    );
-    for (int i = 0; i < 24; i++) {
-      expect(routineScene(i, true), 3);
+  test('A paisagem segue o relógio em todas as abas', () {
+    for (final h in [0, 5, 18, 23]) {
+      expect(lightAt(h), Daylight.night);
+    }
+    for (final h in [6, 11]) {
+      expect(lightAt(h), Daylight.morning);
+    }
+    for (final h in [12, 15]) {
+      expect(lightAt(h), Daylight.afternoon);
+    }
+    for (final h in [16, 17]) {
+      expect(lightAt(h), Daylight.sunset);
     }
   });
   Future<void> tap(WidgetTester t, String label) async {
@@ -36,12 +39,13 @@ void main() {
       await tap(t, 'Rotina');
       final date = plusDays(today(), 1);
       await tap(t, dsem[date.weekday - 1]);
-      await tap(t, 'Adicionar tarefa');
+      await tap(t, 'Nova tarefa');
       await t.enterText(find.byType(TextField), 'Comprar frutas');
       await tap(t, 'Adicionar');
       expect(find.text('1 tarefa pendente'), findsOneWidget);
       await tap(t, 'Comprar frutas');
       expect(find.text('Tudo feito!'), findsOneWidget);
+      await tap(t, 'Concluídas (1)');
       await tap(t, 'Comprar frutas');
       expect(find.text('1 tarefa pendente'), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();
@@ -63,7 +67,7 @@ void main() {
       events: [f.ev(flight, title: 'Voo para Recife')],
     );
     await tap(t, 'Rotina');
-    await tap(t, 'Adicionar tarefa');
+    await tap(t, 'Nova tarefa');
     await t.enterText(
       find.byType(TextField),
       'Separar documentos e comprovantes para a viagem',

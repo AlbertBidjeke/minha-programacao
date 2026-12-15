@@ -74,7 +74,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
     private val now=data.now
     private val hide=settings.optBoolean("private")
     private val dark=settings.has("background") || mode=="minimal"
-    private val ink=if(dark) Color.WHITE else 0xff510a43.toInt()
+    private val ink=if(dark) Color.WHITE else WidgetTheme.ink
     private val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     private val panel=RemoteViews(ctx.packageName,R.layout.pastel_widget)
     private val compact=height<160
@@ -101,12 +101,14 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
         row.setTextColor(R.id.note,ink)
         add(row)
     }
-    private fun line(hour:String, glyph:String, name:String, detail:String, bg:Int,
+    private fun line(hour:String, glyph:Int, name:String, detail:String, tint:Int,
                      current:Boolean=false, action:PendingIntent=launch("today")) {
         val row=RemoteViews(ctx.packageName,R.layout.daily_line)
-        row.setInt(R.id.band,"setBackgroundResource",if(dark) R.drawable.daily_dark else bg)
+        if (current) row.setInt(R.id.band,"setBackgroundResource",if(dark) R.drawable.daily_dark else R.drawable.daily_mint)
+        row.setImageViewResource(R.id.glyph,glyph)
+        row.setInt(R.id.glyph,"setColorFilter",WidgetTheme.visible(tint,dark))
         row.setOnClickPendingIntent(R.id.band,action)
-        for((key,text) in mapOf(R.id.hour to hour,R.id.glyph to glyph,R.id.subject to name,R.id.detail to detail)){
+        for((key,text) in mapOf(R.id.hour to hour,R.id.subject to name,R.id.detail to detail)){
             row.setTextViewText(key,text)
             row.setTextColor(key,ink)
             if(text.isEmpty()) row.setViewVisibility(key,View.GONE)
@@ -118,15 +120,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
     private fun drawEvent(e:Ev){
         val style=data.styles.optJSONObject(e.key())
         val current=!e.allDay && e.begin<=now && e.end>now
-        val (bg,icon)=when {
-            hide -> R.drawable.daily_grape to "●"
-            AgendaWidget.isTrip(e, style) -> R.drawable.daily_mint to "✈"
-            style?.optString("category")=="health" || Regex("consulta|médic|dentista",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_sky to "🩺"
-            e.title.contains("caf",true) -> R.drawable.daily_grape to "☕"
-            Regex("manicure|salão|unha",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_peach to "💅"
-            Regex("jantar|almoço",RegexOption.IGNORE_CASE).containsMatchIn(e.title) -> R.drawable.daily_rose to "🍴"
-            else -> R.drawable.daily_grape to "◆"
-        }
+        val tint=if(hide) WidgetTheme.plum else WidgetTheme.marker(data.daily,e,style)
         val name=if(hide) "Ocupado" else style?.optString("name").orEmpty().ifBlank { e.title }
         val date=when {
             mode=="tomorrow" -> ""
@@ -144,7 +138,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
             else -> ""
         }
         val hour=if(e.allDay) "Dia todo" else Fmt.hm(e.begin)
-        line(hour,if(wide) icon else " ",name,listOf(date,info).filter { it.isNotBlank() }.joinToString(" · "),bg,current,
+        line(hour,R.drawable.agenda_dot,name,listOf(date,info).filter { it.isNotBlank() }.joinToString(" · "),tint,current,
             launch("day:${maxOf(today,e.startDate)}"))
     }
 
@@ -202,8 +196,8 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
                 val key="toggle."+task.getString("id")
                 val checked=prefs.getBoolean(key,task.optBoolean("done"))
                 val intent=Intent(ctx,TaskToggle::class.java).setAction(key).putExtra("value",!checked)
-                line(if(checked) "☑" else "☐"," ",if(hide) "Tarefa" else task.getString("name"),Fmt.dm(e.startDate),
-                    if(checked) R.drawable.daily_mint else R.drawable.daily_grape,false,
+                line("",if(checked) R.drawable.agenda_done else R.drawable.agenda_todo,if(hide) "Tarefa" else task.getString("name"),Fmt.dm(e.startDate),
+                    if(checked) WidgetTheme.green else WidgetTheme.plum,false,
                     PendingIntent.getBroadcast(ctx,id,intent,flags))
                 if(++shown>=limit) return
             }
@@ -227,7 +221,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
                 .filter { it.second-it.first>=1800000 }.maxByOrNull { it.second-it.first } ?: continue
             val (a,b)=gap
             val minutes=(b-a)/60000
-            line("","☀","${Fmt.hm(a)} – ${Fmt.hm(b)}","${if(i==0L) "Hoje" else Fmt.dm(d)} · ${minutes/60}h ${minutes%60}min livres",R.drawable.daily_mint,false,launch("day:$d"))
+            line("",R.drawable.agenda_clock,"${Fmt.hm(a)} – ${Fmt.hm(b)}","${if(i==0L) "Hoje" else Fmt.dm(d)} · ${minutes/60}h ${minutes%60}min livres",WidgetTheme.green,false,launch("day:$d"))
             return
         }
         notice("Sem intervalos de 30 min nos próximos 7 dias.")
@@ -260,7 +254,11 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
         if(dark){
             val opacity=settings.optInt("opacity",if(mode=="minimal") 0 else 90)
             panel.setInt(R.id.pastel,"setBackgroundColor",((opacity*255/100) shl 24) or (settings.optInt("background",0x251934) and 0xffffff))
-        } else if(mode=="next") panel.setInt(R.id.pastel,"setBackgroundResource",R.drawable.daily_lilac)
+        }
+        val hour=java.time.LocalTime.now().hour
+        val showSky=wide && mode in listOf("day","morning","timeline","now","next")
+        panel.setViewVisibility(R.id.horizon,if(showSky) View.VISIBLE else View.GONE)
+        if(showSky) panel.setImageViewResource(R.id.horizon,WidgetTheme.sky(hour))
         for(key in listOf(R.id.caption,R.id.datestamp,R.id.notice,R.id.widget_muse)) panel.setTextColor(key,ink)
         panel.removeAllViews(R.id.blocks)
         val heading=when(mode) {
@@ -276,7 +274,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
             "tasks" -> "Checklist"
             "pair" -> "Nosso tempo"
             "special" -> "Datas especiais"
-            "morning" -> when(java.time.LocalTime.now().hour){ in 0..11 -> "Bom dia!"; in 12..17 -> "Boa tarde!"; else -> "Boa noite!" }
+            "morning" -> when(hour){ in 6..11 -> "Bom dia!"; in 12..17 -> "Boa tarde!"; else -> "Boa noite!" }
             "timeline" -> "Linha do tempo"
             else -> "Agenda"
         }

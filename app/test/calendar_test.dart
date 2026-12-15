@@ -19,6 +19,7 @@ void main() {
   final nextMonth = DateTime(now.year, now.month + 1);
   Future<void> next(WidgetTester t) async {
     await tap(t, 'Calendário');
+    await tap(t, 'Mês');
     await t.tap(find.bySemanticsLabel('Próximo mês'));
     await t.pumpAndSettle();
   }

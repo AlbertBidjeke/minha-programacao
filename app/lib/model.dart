@@ -131,11 +131,11 @@ class CalEvent {
     copy.originalLocation=originalLocation??location;
     final index = style.color??customCategories[style.category]?['color'] as int?;
     copy.color = index != null && index >= 0 && index < palette.length
-        ? palette[index] : defaultColor;
+        ? palette[index] : copy.defaultColor;
     return copy;
   }
 
-  Color get defaultColor => eventColor != null ? prettyColor(eventColor!) : palette[titleHash(title) % palette.length];
+  Color get defaultColor => EventAppearance.colorFor(this);
 
   CalEvent._(this.id, this.eventId, this.calendarId, this.beginMs, this.endMs, this.title, this.location, this.desc,
       this.allDay, this.start, this.end, this.startDay, this.lastDay, this.eventColor, [this._overrideType]);
@@ -195,17 +195,10 @@ class CalEvent {
   }
 }
 
-/// Mesmo cálculo do widget (Kotlin), para as cores baterem.
-int titleHash(String t) {
-  var h = 0;
-  for (final c in t.toLowerCase().codeUnits) { h = (h * 31 + c) & 0x7fffffff; }
-  return h;
-}
-
 /// Chave da foto de um compromisso: vale para todos os eventos com o mesmo nome.
 String photoKey(CalEvent e) => (e.originalTitle??e.title).toLowerCase();
 
-/// Dá a cada evento a sua cor: a escolhida no Google, ou uma fixa por título.
+/// Resolve a cor-base antes de aplicar os ajustes individuais.
 List<CalEvent> colorize(List<CalEvent> list) {
   for (final e in list) {
     e.color = e.defaultColor;
@@ -262,4 +255,22 @@ class EventStyle {
   bool get isDefault=>category==null&&color==null&&alias.isEmpty&&!favorite&&!compact&&!hideLocation;
   Map<String,dynamic> toJson()=>{'category':category,'color':color,'alias':alias,'favorite':favorite,'compact':compact,'hideLocation':hideLocation};
   factory EventStyle.fromJson(Map m)=>EventStyle(category:m['category'],color:m['color'],alias:m['alias']??'',favorite:m['favorite']==true,compact:m['compact']==true,hideLocation:m['hideLocation']==true);
+}
+
+
+/// Manual choices are applied by styled(). Category colors are shared with
+/// the native widget renderer through the daily snapshot.
+abstract final class EventAppearance {
+  static Color colorFor(CalEvent e) {
+    final name = (e.originalTitle ?? e.title).toLowerCase();
+    return switch(e.type.key) {
+      'health'=>const Color(0xff246499),
+      'travel'=>const Color(0xff19756f),
+      'grad'||'off'=>const Color(0xff357460),
+      'work'=>const Color(0xff634993),
+      'love'||'bday'||'wedding'=>const Color(0xffad4269),
+      _ when RegExp('caf[eé]|manicure|unha|salão|pedicure|almoço|restaurante').hasMatch(name)=>const Color(0xffa85833),
+      _=>e.eventColor!=null?prettyColor(e.eventColor!):const Color(0xff792b78),
+    };
+  }
 }

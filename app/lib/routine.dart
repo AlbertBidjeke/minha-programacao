@@ -348,9 +348,3 @@ List<DateTime> suggestedTimes(
   }
   return result;
 }
-
-int routineScene(int hour, bool complete) {
-  if (complete) return 3;
-  if (hour < 6 || hour >= 18) return 2;
-  return hour < 12 ? 0 : 1;
-}

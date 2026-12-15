@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 
 import 'look.dart';
 import 'model.dart';
+import 'design.dart';
 
 /* ---------------------------------------------------------------------------
    Estilo
@@ -64,7 +65,7 @@ class Panel extends StatelessWidget {
       color: gradient == null ? panelColor : null,
       gradient: gradient,
       border: Border.all(color: fg.withValues(alpha:.12)),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadius.panel),
     ),
     child: Material(type: MaterialType.transparency, child: child),
   );
@@ -333,7 +334,7 @@ class MonthPanel extends StatelessWidget {
           Expanded(child:Text(meses[month.month-1],style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:fg))),
           Flexible(child:Text(total==0?'Mês livre':total==1?'1 dia ocupado':'$total dias ocupados',style:TextStyle(color:fgSoft,fontSize:13))),
         ])),
-        Row(children:[for(final name in dsem)Expanded(child:FittedBox(fit:BoxFit.scaleDown,child:Text(name,style:TextStyle(color:fgSoft,fontWeight:FontWeight.w600))))]),
+        Row(children:[for(final name in dsem)Expanded(child:Text(MediaQuery.textScalerOf(context).scale(16)>18?name[0]:name,textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:fgSoft,fontWeight:FontWeight.w600)))]),
         const SizedBox(height:5),
         for(var r=0;r<cells.length/7;r++)SizedBox(height:MediaQuery.textScalerOf(context).scale(20)+24,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(int c=0;c<7;c++)Expanded(child:cell(cells[r*7+c],c))])),
       ]));

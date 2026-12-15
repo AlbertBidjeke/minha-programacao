@@ -125,170 +125,63 @@ extension _RoutineHome on _HomeState {
     );
   }
 
-  Widget _routineHeader(DateTime now) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Minha rotina',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: fg,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Buscar compromissos',
-            onPressed: _search,
-            icon: Icon(Icons.search, color: fg),
-          ),
-          IconButton(
-            tooltip: 'Ajustes',
-            onPressed: _menu,
-            icon: Icon(Icons.settings_outlined, color: fg),
-          ),
-        ],
-      ),
-      Text(
-        _dateLine(plusDays(now, selectedDay)),
-        style: TextStyle(color: fg, fontSize: 16),
-      ),
-      const SizedBox(height: 12),
-    ],
-  );
-
   Widget _progressBanner(DateTime now, int total, int done) {
-    final complete = total > 0 && total == done;
-    final scene = routineScene(now.hour, complete);
-    final label = selectedDay == 0
-        ? 'Para hoje'
-        : _weekdays[plusDays(now, selectedDay).weekday - 1];
-    final shade = const [0xfff4dff7, 0xffffebce, 0xffe1defa, 0xffdaf3e9][scene];
-    return Container(
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          Color(shade).withValues(alpha: th.dark ? .15 : .97),
-          th.panelSolid,
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
+    final complete = total > 0 && done == total;
+    final duration = motionTime(context, 360);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 54,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(15, 14, 0, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          if (complete)
+            TweenAnimationBuilder<double>(
+              key: ValueKey(dayKey(now)),
+              tween: Tween(begin: 0, end: 1),
+              duration: duration,
+              builder: (_, v, child) => Transform.scale(
+                scale: .8 + .2 * Curves.easeOutBack.transform(v),
+                alignment: Alignment.centerLeft,
+                child: child,
+              ),
+              child: Row(
                 children: [
-                  Text(complete ? 'Tudo feito!' : label, style: serif(28)),
-                  const SizedBox(height: 4),
-                  Text(
-                    total == 0
-                        ? 'Sem tarefas'
-                        : total == 1
-                        ? (complete ? '1 tarefa feita' : '1 tarefa pendente')
-                        : '$done de $total tarefas feitas',
-                    style: TextStyle(color: fg, fontSize: 15),
+                  Icon(Icons.celebration_outlined, color: AppColors.done),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Tudo feito!', style: AppTypography.section),
                   ),
-                  if (total > 0) ...[
-                    const SizedBox(height: 12),
-                    LinearProgressIndicator(
-                      value: done / total,
-                      minHeight: 9,
-                      borderRadius: BorderRadius.circular(10),
-                      color: gold,
-                      backgroundColor: gold.withValues(alpha: .14),
-                    ),
-                  ],
                 ],
               ),
             ),
-          ),
-          Expanded(
-            flex: 46,
-            child: AspectRatio(
-              aspectRatio: 1.5,
-              child: Image.asset(
-                'assets/routine/$scene.webp',
-                excludeFromSemantics: true,
-                fit: BoxFit.contain,
-              ),
+          Text(
+            total == 0
+                ? 'Sem tarefas'
+                : total == 1
+                ? (complete ? '1 tarefa feita' : '1 tarefa pendente')
+                : '$done de $total tarefas feitas',
+            style: AppTypography.detail.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          if (total > 0) ...[
+            const SizedBox(height: 7),
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: done / total),
+              duration: duration,
+              builder: (_, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(8),
+                color: complete ? AppColors.done : gold,
+                backgroundColor: AppColors.divider,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
-
-  Widget _days(DateTime now) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Row(
-      children: [
-        for (int i = 0; i < 7; i++)
-          Expanded(
-            child: Builder(
-              builder: (c) {
-                final day = plusDays(now, i);
-                final active = i == selectedDay;
-                return Semantics(
-                  selected: active,
-                  button: true,
-                  label: _dateLine(day),
-                  excludeSemantics: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      selectedDay = i;
-                      _onLook();
-                    },
-                    child: Column(
-                      children: [
-                        FittedBox(
-                          child: Text(
-                            dsem[day.weekday - 1],
-                            style: TextStyle(
-                              fontWeight: active
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                              color: active ? gold : fg,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active ? gold : null,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: FittedBox(
-                            child: Text(
-                              '${day.day}',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: active ? onAccent : fg,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-      ],
-    ),
-  );
 
   Future<void> _addRoutineTask(DateTime date, List<CalEvent> options) async {
     String name = '';
@@ -412,177 +305,111 @@ extension _RoutineHome on _HomeState {
     DateTime date,
     DateTime now,
   ) {
-    final tint = event?.type.key == 'travel'
-        ? const Color(0xffffaa87)
-        : const Color(0xffc893db);
-    final title = event == null
-        ? 'Minhas tarefas'
-        : '${event.title}${event.allDay ? '' : ' · ${hm(event.start)}'}';
     final day = event?.startDay ?? date;
-    return Stack(
+    final target = plusDays(dayOnly(now), selectedDay);
+    final same = sameDay(target, day);
+    final time = event == null || event.allDay
+        ? (same ? 'Dia todo' : _routineDay(day, now))
+        : hm(event.start);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Positioned(
-          left: 77.5,
-          top: 16,
-          bottom: 4,
-          child: Container(width: 2, color: tint.withValues(alpha: .45)),
+        AgendaRow(
+          time: time,
+          title: event?.title ?? 'Minhas tarefas',
+          color: event?.color ?? gold,
+          place: event?.location,
+          detail: same ? null : _routineDay(day, now),
+          open: event == null ? null : () => _details(event),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 65,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: .22),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Text(
-                sameDay(day, now)
-                    ? 'Hoje'
-                    : '${dsem[day.weekday - 1]} ${day.day}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+        for (final task in tasks)
+          Padding(
+            padding: EdgeInsets.only(
+              left: MediaQuery.textScalerOf(context).scale(16) > 19
+                  ? 0
+                  : AgendaRow.axis(context) - 12,
             ),
-            SizedBox(
-              width: 27,
-              child: Column(
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: false,
+              controlAffinity: ListTileControlAffinity.leading,
+              checkboxShape: const CircleBorder(),
+              activeColor: AppColors.done,
+              value: task['done'] == true,
+              title: Wrap(
+                spacing: 6,
+                runSpacing: 3,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const SizedBox(height: 9),
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: tint,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    onTap: event == null ? null : () => _details(event),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          if (event?.type.key == 'travel') ...[
-                            Icon(Icons.flight_takeoff, size: 20, color: fg),
-                            const SizedBox(width: 6),
-                          ],
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: fg,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  for (final task in tasks)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      visualDensity: VisualDensity.compact,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      checkboxShape: const CircleBorder(),
-                      activeColor: const Color(0xff408862),
-                      value: task['done'] == true,
-                      title: Wrap(
-                        spacing: 6,
-                        runSpacing: 3,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            task['name'],
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: task['done'] == true ? fgSoft : fg,
-                              decoration: task['done'] == true
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
-                          ),
-                          if (task['done'] != true &&
-                              task['due'] == dayKey(now) &&
-                              !sameDay(day, now))
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: gold.withValues(alpha: .13),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                'Fazer hoje',
-                                style: TextStyle(
-                                  color: fg,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      secondary: event == null
-                          ? IconButton(
-                              tooltip: 'Opções da tarefa',
-                              icon: const Icon(Icons.more_horiz),
-                              onPressed: () => _editRoutineTask(task),
-                            )
+                  Text(
+                    task['name'],
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: task['done'] == true ? fgSoft : fg,
+                      decoration: task['done'] == true
+                          ? TextDecoration.lineThrough
                           : null,
-                      onChanged: (v) {
-                        task['done'] = v == true;
-                        _persist();
-                      },
                     ),
-                  const SizedBox(height: 6),
+                  ),
+                  if (task['done'] != true &&
+                      task['due'] == dayKey(now) &&
+                      !sameDay(day, now))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: gold.withValues(alpha: .13),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Fazer hoje',
+                        style: TextStyle(
+                          color: fg,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                 ],
               ),
+              secondary: event == null
+                  ? IconButton(
+                      tooltip: 'Opções da tarefa',
+                      icon: const Icon(Icons.more_horiz),
+                      onPressed: () => _editRoutineTask(task),
+                    )
+                  : null,
+              onChanged: (v) {
+                task['done'] = v == true;
+                _persist();
+              },
             ),
-          ],
-        ),
+          ),
       ],
     );
   }
 
-  Widget _routineShortcut(
-    String title,
-    IconData icon,
-    Color tint,
-    VoidCallback open,
-  ) => Expanded(
-    child: TextButton.icon(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 14),
-        backgroundColor: tint.withValues(alpha: .22),
-        foregroundColor: fg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      ),
-      onPressed: open,
-      icon: Icon(icon),
-      label: Text(
-        title,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-    ),
-  );
+  Widget _routineShortcut(String title, IconData icon, VoidCallback open) =>
+      Expanded(
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 14),
+            backgroundColor: AppColors.soft,
+            foregroundColor: fg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+            ),
+          ),
+          onPressed: open,
+          icon: Icon(icon),
+          label: Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
 
   List<Widget> _routineItems(
     List<CalEvent> items,
@@ -626,62 +453,74 @@ extension _RoutineHome on _HomeState {
     }
     final done = daily.where((t) => t['done'] == true).length;
     final (period, year) = periodLabel(start, look.months);
+    final pending = <Widget>[], later = <Widget>[], completed = <Widget>[];
+    final sorted = groups.entries.toList()
+      ..sort(
+        (a, b) => (a.key.$2?.start ?? a.key.$1).compareTo(
+          b.key.$2?.start ?? b.key.$1,
+        ),
+      );
+    int completedCount = 0;
+    for (final entry in sorted) {
+      final (day, event) = entry.key;
+      final open = <Map>[], future = <Map>[], closed = <Map>[];
+      for (final task in entry.value) {
+        final due = task['due'] ?? dayKey(day);
+        if (task['done'] == true) {
+          closed.add(task);
+          completedCount++;
+        } else if (selectedDay == 0 && due.compareTo(dayKey(date)) > 0) {
+          future.add(task);
+        } else {
+          open.add(task);
+        }
+      }
+      if (open.isNotEmpty) pending.add(_taskGroup(event, open, day, now));
+      if (future.isNotEmpty) later.add(_taskGroup(event, future, day, now));
+      if (closed.isNotEmpty) completed.add(_taskGroup(event, closed, day, now));
+    }
     return [
-      _progressBanner(now, daily.length, done),
-      _days(now),
-      Text(
-        selectedDay == 0 ? 'Nesta semana' : _routineDay(date, now),
-        style: serif(24),
+      _strip(items, dayOnly(now)),
+      _progressBanner(date, daily.length, done),
+      OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text('Tarefas', style: AppTypography.section),
+          TextButton.icon(
+            onPressed: () => _addRoutineTask(date, options),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Nova tarefa'),
+          ),
+        ],
       ),
-      const SizedBox(height: 8),
       if (groups.isEmpty)
-        Text(
-          'Adicione uma tarefa ou prepare um compromisso.',
-          style: TextStyle(color: fgSoft),
-        ),
-      for (final entry
-          in groups.entries.toList()..sort(
-            (a, b) => (a.key.$2?.start ?? a.key.$1).compareTo(
-              b.key.$2?.start ?? b.key.$1,
-            ),
-          ))
-        _taskGroup(
-          entry.key.$2,
-          [
-            ...entry.value.where((t) => t['done'] != true),
-            ...entry.value.where((t) => t['done'] == true),
-          ],
-          entry.key.$1,
-          now,
-        ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => _addRoutineTask(date, options),
-          icon: const Icon(Icons.add),
-          label: const Text(
-            'Adicionar tarefa',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'Adicione uma tarefa ou prepare um compromisso.',
+            style: AppTypography.detail,
           ),
         ),
-      ),
+      ...pending,
+      if (completed.isNotEmpty)
+        ExpansionTile(
+          key: ValueKey('done-${dayKey(date)}'),
+          tilePadding: EdgeInsets.zero,
+          title: Text('Concluídas ($completedCount)'),
+          children: completed,
+        ),
+      if (later.isNotEmpty) ...[
+        Text('Próximos dias', style: AppTypography.section),
+        ...later,
+      ],
+      const SizedBox(height: 14),
       if (!syncFailed && lastSync != null) _nextBreak(items, now),
       const SizedBox(height: 12),
       Row(
         children: [
-          _routineShortcut(
-            'Viagens',
-            Icons.luggage_outlined,
-            const Color(0xffffa576),
-            _trips,
-          ),
+          _routineShortcut('Viagens', Icons.luggage_outlined, _trips),
           const SizedBox(width: 10),
-          _routineShortcut(
-            'A dois',
-            Icons.people_outline,
-            const Color(0xffce8ddf),
-            _couple,
-          ),
+          _routineShortcut('A dois', Icons.people_outline, _couple),
         ],
       ),
       ExpansionTile(

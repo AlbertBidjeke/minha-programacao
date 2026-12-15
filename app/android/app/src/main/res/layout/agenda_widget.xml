@@ -31,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Qua, 09/12"
-            android:textColor="#D8B25C"
+            android:textColor="#EDB9F5"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -111,7 +111,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="em 2 dias"
-            android:textColor="#D8B25C"
+            android:textColor="#EDB9F5"
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -171,7 +171,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="em 11 dias"
-            android:textColor="#D8B25C"
+            android:textColor="#EDB9F5"
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -231,7 +231,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="em 16 dias"
-            android:textColor="#D8B25C"
+            android:textColor="#EDB9F5"
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -291,7 +291,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="em 19 dias"
-            android:textColor="#D8B25C"
+            android:textColor="#EDB9F5"
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>
