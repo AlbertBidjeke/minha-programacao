@@ -97,6 +97,11 @@ class MainActivity : FlutterActivity() {
                     "status" -> result.success(status())
                     "request" -> requestCalendar(result)
                     "openSettings" -> { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))); result.success(true) }
+                    "openCalendarApp" -> {
+                        val launch = packageManager.getLaunchIntentForPackage("com.google.android.calendar")
+                        startActivity(launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(Settings.ACTION_SYNC_SETTINGS))
+                        result.success(true)
+                    }
                     "openSync" -> { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)); result.success(true) }
                     "openNotifications" -> {
                         startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

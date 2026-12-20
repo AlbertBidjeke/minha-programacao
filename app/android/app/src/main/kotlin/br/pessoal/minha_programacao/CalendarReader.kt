@@ -57,6 +57,7 @@ object CalendarReader {
             CalendarContract.Calendars.CALENDAR_COLOR,
             CalendarContract.Calendars.VISIBLE,
             CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.SYNC_EVENTS,
         )
         ctx.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, proj, null, null, null).use { c ->
             checkNotNull(c) { "O Android não retornou a agenda" }
@@ -67,7 +68,10 @@ object CalendarReader {
                     "account" to (c.getString(2) ?: ""),
                     "google" to (c.getString(3) == "com.google"),
                     "color" to c.getInt(4),
-                    "visible" to (c.getInt(5) == 1),
+                    // Agendas compartilhadas (de outra pessoa) costumam vir sincronizadas sem a marca
+                    // VISIBLE: o Google Agenda novo guarda a caixinha do menu por conta própria.
+                    "visible" to (c.getInt(5) == 1 || c.getInt(7) == 1),
+                    "synced" to (c.getInt(7) == 1),
                     "writable" to (c.getInt(6) >= CalendarContract.Calendars.CAL_ACCESS_EDITOR),
                 ))
             }

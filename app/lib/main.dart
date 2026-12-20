@@ -890,6 +890,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22)), side: BorderSide(color: goldSoft)),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
         final cals = calendars.where((c) => c['visible'] == true).toList();
+        final offCals = calendars.where((c) => c['visible'] != true && c['google'] == true).toList();
         return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
           child: DraggableScrollableSheet(
@@ -904,6 +905,33 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ListTile(title:const Text('Previsão para Bom dia'),subtitle:const Text('Escolha uma cidade para os próximos 16 dias'),onTap:(){Navigator.pop(ctx);_weatherWidget();}),
               ]),
               if(!demo)_defaultCalendarTile(ctx),
+              if (!demo && offCals.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: gold.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border.all(color: goldSoft)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Agendas desligadas no celular', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    for (final c in offCals)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(children: [
+                          CircleAvatar(radius: 6, backgroundColor: Color((c['color'] as num).toInt() | 0xFF000000)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('${c['name']}', style: TextStyle(color: fgSoft))),
+                        ]),
+                      ),
+                    const SizedBox(height: 6),
+                    Text('Para usar aqui: no Google Agenda, toque em ☰ → Configurações → no nome da agenda → ligue "Sincronizar". Depois volte e puxe a tela para baixo.',
+                        style: TextStyle(fontSize: 13, height: 1.4, color: fgSoft)),
+                    TextButton.icon(
+                      onPressed: () => _ch.invokeMethod('openCalendarApp').catchError((_) => null),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Abrir o Google Agenda'),
+                    ),
+                  ]),
+                ),
               if (cals.isNotEmpty) ...[
                 ExpansionTile(tilePadding:EdgeInsets.zero,leading:Icon(Icons.calendar_month_outlined,color:gold),title:const Text('Agendas visíveis'),children:[
                 for (final c in cals)
