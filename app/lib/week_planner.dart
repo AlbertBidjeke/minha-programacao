@@ -168,6 +168,23 @@ extension _Planner on _HomeState {
                       local['pair'] = chosen.toList();
                     }),
             ),
+          for (final cal in calendars.where((x) => x['visible'] != true && x['google'] == true))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(cal['name'], style: TextStyle(color: fgSoft)),
+              subtitle: const Text('Desligada no celular'),
+              trailing: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: onAccent),
+                onPressed: refreshing
+                    ? null
+                    : () async {
+                        r(() => refreshing = true);
+                        await _enableCalendar(cal);
+                        if (c.mounted && mounted) r(() => refreshing = false);
+                      },
+                child: const Text('Ligar'),
+              ),
+            ),
           OutlinedButton.icon(
             icon: const Icon(Icons.refresh),
             label: Text(refreshing ? 'Atualizando…' : 'Atualizar agendas'),
@@ -321,5 +338,30 @@ extension _Planner on _HomeState {
     } else {
       _toast('Pedi a sincronização ao celular. Se a agenda ainda não aparecer, toque em "Abrir sincronização".');
     }
+  }
+
+  /// Liga a sincronização de uma agenda que o Android deixou desligada (comum em agendas
+  /// compartilhadas) e recarrega até ela aparecer. Pede antes a permissão de editar a agenda.
+  Future<void> _enableCalendar(Map cal) async {
+    bool ok = false;
+    try {
+      final can = await _ch.invokeMethod<bool>('writePermission') ?? false;
+      if (!can) {
+        _toast('Para ligar a agenda, permita que o app edite a agenda.');
+        return;
+      }
+      ok = await _ch.invokeMethod<bool>('enableCalendar', {'id': (cal['id'] as num).toInt()}) ?? false;
+    } catch (_) {}
+    if (!ok) {
+      _toast('O celular não deixou ligar daqui. Use "Abrir sincronização".');
+      return;
+    }
+    for (var i = 0; i < 4; i++) {
+      await _check();
+      if (!mounted) return;
+      if (calendars.any((x) => x['id'] == cal['id'] && x['visible'] == true)) break;
+      await Future.delayed(const Duration(seconds: 3));
+    }
+    _toast('Agenda ligada. Os compromissos dela chegam em alguns instantes. ✨');
   }
 }

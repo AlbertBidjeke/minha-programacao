@@ -102,6 +102,11 @@ class MainActivity : FlutterActivity() {
                         startActivity(launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(Settings.ACTION_SYNC_SETTINGS))
                         result.success(true)
                     }
+                    "enableCalendar" -> {
+                        val id = call.argument<Number>("id")!!.toLong()
+                        if (checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) result.success(false)
+                        else background(result) { CalendarReader.enableCalendar(this, id) }
+                    }
                     "syncCalendars" -> result.success(CalendarReader.requestSync(this))
                     "openSync" -> { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)); result.success(true) }
                     "openNotifications" -> {

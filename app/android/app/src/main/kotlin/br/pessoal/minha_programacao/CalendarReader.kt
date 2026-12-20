@@ -114,6 +114,34 @@ object CalendarReader {
         return asked
     }
 
+    /**
+     * Liga a sincronização de uma agenda no Android (SYNC_EVENTS e VISIBLE), como faziam os
+     * apps de agenda antigos, e pede a sincronização da conta dela. Só mexe na agenda escolhida.
+     * Precisa da permissão de escrever na agenda.
+     */
+    fun enableCalendar(ctx: Context, id: Long): Boolean {
+        val values = android.content.ContentValues().apply {
+            put(CalendarContract.Calendars.SYNC_EVENTS, 1)
+            put(CalendarContract.Calendars.VISIBLE, 1)
+        }
+        val uri = ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id)
+        val changed = ctx.contentResolver.update(uri, values, null, null) > 0
+        var account: String? = null
+        ctx.contentResolver.query(uri, arrayOf(CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && c.getString(1) == "com.google") account = c.getString(0)
+        }
+        account?.let { name ->
+            try {
+                val extras = android.os.Bundle().apply {
+                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+                }
+                android.content.ContentResolver.requestSync(android.accounts.Account(name, "com.google"), CalendarContract.AUTHORITY, extras)
+            } catch (_: Exception) {}
+        }
+        return changed
+    }
+
     fun events(ctx: Context, from: Long, to: Long): List<Ev> {
         check(granted(ctx)) { "Sem acesso à agenda" }
         val out = mutableListOf<Ev>()

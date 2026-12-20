@@ -920,10 +920,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           CircleAvatar(radius: 6, backgroundColor: Color((c['color'] as num).toInt() | 0xFF000000)),
                           const SizedBox(width: 10),
                           Expanded(child: Text('${c['name']}', style: TextStyle(color: fgSoft))),
+                          TextButton(
+                            onPressed: () async { await _enableCalendar(c); setSheet(() {}); },
+                            child: const Text('Ligar'),
+                          ),
                         ]),
                       ),
                     const SizedBox(height: 6),
-                    Text('Para usar aqui: no Google Agenda, toque em ☰ → Configurações → no nome da agenda → ligue "Sincronizar". Depois volte e puxe a tela para baixo.',
+                    Text('Toque em "Ligar" para o app ligar a sincronização. Se não funcionar: no Google Agenda, ☰ → Configurações → no nome da agenda → ligue "Sincronizar".',
                         style: TextStyle(fontSize: 13, height: 1.4, color: fgSoft)),
                     TextButton.icon(
                       onPressed: () => _ch.invokeMethod('openCalendarApp').catchError((_) => null),
