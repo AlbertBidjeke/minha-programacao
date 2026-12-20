@@ -96,6 +96,31 @@ extension _Daily on _HomeState {
     );
   }
 
+  /// Liga/desliga "Esconder o que já passou" na aba Calendário (fica salvo).
+  Widget _hidePastToggle() {
+    final on = local['hidePast'] == true;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: FilterChip(
+          selected: on,
+          showCheckmark: true,
+          checkmarkColor: onAccent,
+          selectedColor: gold,
+          label: Text(
+            'Esconder o que já passou',
+            style: TextStyle(color: on ? onAccent : fg, fontWeight: FontWeight.w600),
+          ),
+          onSelected: (v) {
+            local['hidePast'] = v;
+            _persist();
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _dayOrWeek(List<CalEvent> items, DateTime now, VoidCallback share) {
     final day = _focused, week = agendaMode == 1;
     final offset = daysBetween(_anchor, day);

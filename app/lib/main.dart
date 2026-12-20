@@ -829,9 +829,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (!covered && tab == 1) _monthNavigation(),
                 if (covered && tab == 1) ...[
                   _modes(),
-                  if(agendaMode!=2)...[
-                    _dayOrWeek(evs,now,share),
-                  ] else ..._monthView(evs,inRange,byDay,now,share),
+                  _hidePastToggle(),
+                  ...(){
+                    // Opção "Esconder o que já passou": só a aba Calendário deixa de mostrar
+                    // compromissos encerrados; Hoje, Rotina, widgets e resumos não mudam.
+                    final hidePast = local['hidePast'] == true;
+                    final calEvs = hidePast ? evs.where((e) => e.activeAtOrAfter(now)).toList() : evs;
+                    if (agendaMode != 2) return [_dayOrWeek(calEvs, now, share)];
+                    if (!hidePast) return _monthView(evs, inRange, byDay, now, share);
+                    final p = periodData(calEvs, start, look.months);
+                    return _monthView(calEvs, p.inRange, p.byDay, now, share);
+                  }(),
                 ],
                 if(tab==2)...[
                   if(demo)..._tripContent(context,(fn)=>setState(fn)),
