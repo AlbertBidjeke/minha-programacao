@@ -175,9 +175,14 @@ extension _Planner on _HomeState {
                 ? null
                 : () async {
                     r(() => refreshing = true);
-                    await _check();
+                    await _syncCalendarsNow();
                     if (c.mounted && mounted) r(() => refreshing = false);
                   },
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.sync, size: 18),
+            label: const Text('Falta uma agenda compartilhada? Abrir sincronização'),
+            onPressed: () => _ch.invokeMethod('openSync').catchError((_) => null),
           ),
           if (syncFailed || lastSync == null)
             const Text(
@@ -293,5 +298,28 @@ extension _Planner on _HomeState {
         ],
       ];
     });
+  }
+
+  /// Pede ao Android para sincronizar as contas Google e espera a lista de agendas mudar.
+  /// Agendas compartilhadas novas só chegam ao celular depois dessa sincronização.
+  Future<void> _syncCalendarsNow() async {
+    final before = calendars.length;
+    int asked = 0;
+    try {
+      asked = await _ch.invokeMethod<int>('syncCalendars') ?? 0;
+    } catch (_) {}
+    await _check();
+    if (asked == 0) return;
+    for (var i = 0; i < 5 && calendars.length <= before; i++) {
+      await Future.delayed(const Duration(seconds: 4));
+      if (!mounted) return;
+      await _check();
+    }
+    if (!mounted) return;
+    if (calendars.length > before) {
+      _toast('Agendas atualizadas. ✨');
+    } else {
+      _toast('Pedi a sincronização ao celular. Se a agenda ainda não aparecer, toque em "Abrir sincronização".');
+    }
   }
 }

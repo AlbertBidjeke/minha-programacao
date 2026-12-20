@@ -79,6 +79,41 @@ object CalendarReader {
         return out
     }
 
+    /**
+     * Pede ao Android para sincronizar agora a agenda de cada conta Google do celular.
+     * Agendas compartilhadas recém-adicionadas só entram na lista do Android depois disso.
+     * Devolve quantas contas foram pedidas (0 se nenhuma).
+     */
+    fun requestSync(ctx: Context): Int {
+        check(granted(ctx)) { "Sem acesso à agenda" }
+        val accounts = mutableSetOf<String>()
+        ctx.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE),
+            null, null, null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0) ?: continue
+                if (c.getString(1) == "com.google") accounts.add(name)
+            }
+        }
+        var asked = 0
+        for (name in accounts) {
+            try {
+                val extras = android.os.Bundle().apply {
+                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                    putBoolean(android.content.ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+                }
+                android.content.ContentResolver.requestSync(
+                    android.accounts.Account(name, "com.google"), CalendarContract.AUTHORITY, extras)
+                asked++
+            } catch (_: Exception) {
+                // um celular pode recusar o pedido: o app continua e mostra o caminho manual
+            }
+        }
+        return asked
+    }
+
     fun events(ctx: Context, from: Long, to: Long): List<Ev> {
         check(granted(ctx)) { "Sem acesso à agenda" }
         val out = mutableListOf<Ev>()

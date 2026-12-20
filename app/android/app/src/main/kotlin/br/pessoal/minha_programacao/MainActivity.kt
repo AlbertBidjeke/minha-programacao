@@ -102,6 +102,7 @@ class MainActivity : FlutterActivity() {
                         startActivity(launch?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: Intent(Settings.ACTION_SYNC_SETTINGS))
                         result.success(true)
                     }
+                    "syncCalendars" -> result.success(CalendarReader.requestSync(this))
                     "openSync" -> { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)); result.success(true) }
                     "openNotifications" -> {
                         startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
