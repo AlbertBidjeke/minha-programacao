@@ -96,6 +96,42 @@ extension _Daily on _HomeState {
     );
   }
 
+  /// Filtro rápido da aba Calendário: Todos, Meu, Dela ou A dois (fica salvo).
+  /// Só aparece com as duas agendas escolhidas em Rotina → A dois.
+  Widget _ownerFilterBar() {
+    if (_pairOwners() == null) return const SizedBox.shrink();
+    final current = local['ownerFilter'] as String?;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (key, label) in const [(null, 'Todos'), ('me', 'Meu'), ('her', 'Dela'), ('both', 'A dois')])
+            ChoiceChip(
+              label: Text(label, style: TextStyle(
+                color: current == key ? (key == null ? onAccent : Colors.white) : fg,
+                fontWeight: FontWeight.w600,
+              )),
+              avatar: key == null ? null : Icon(key == 'both' ? Icons.favorite : Icons.person, size: 16,
+                  color: current == key ? Colors.white : ownerColor(key)),
+              selected: current == key,
+              showCheckmark: false,
+              selectedColor: key == null ? gold : ownerColor(key),
+              onSelected: (_) {
+                if (key == null) {
+                  local.remove('ownerFilter');
+                } else {
+                  local['ownerFilter'] = key;
+                }
+                _persist();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Liga/desliga "Esconder o que já passou" na aba Calendário (fica salvo).
   Widget _hidePastToggle() {
     final on = local['hidePast'] == true;

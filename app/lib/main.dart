@@ -852,13 +852,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 if (covered && tab == 1) ...[
                   _modes(),
                   _hidePastToggle(),
+                  _ownerFilterBar(),
                   ...(){
                     // Opção "Esconder o que já passou": só a aba Calendário deixa de mostrar
                     // compromissos encerrados; Hoje, Rotina, widgets e resumos não mudam.
                     final hidePast = local['hidePast'] == true;
-                    final calEvs = hidePast ? evs.where((e) => e.activeAtOrAfter(now)).toList() : evs;
+                    // Filtro rápido Meu / Dela / A dois (só com as duas agendas da Agenda a dois).
+                    final who = _pairOwners() == null ? null : local['ownerFilter'] as String?;
+                    final calEvs = evs.where((e) => (!hidePast || e.activeAtOrAfter(now)) && (who == null || e.owner == who)).toList();
                     if (agendaMode != 2) return [_dayOrWeek(calEvs, now, share)];
-                    if (!hidePast) return _monthView(evs, inRange, byDay, now, share);
+                    if (!hidePast && who == null) return _monthView(evs, inRange, byDay, now, share);
                     final p = periodData(calEvs, start, look.months);
                     return _monthView(calEvs, p.inRange, p.byDay, now, share);
                   }(),
