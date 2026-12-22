@@ -154,6 +154,12 @@ extension _Planner on _HomeState {
                       (cal['account'] ?? '').isEmpty
                   ? null
                   : Text(cal['account']),
+              secondary: () {
+                final p = chosen.length == 2 ? _pairOwners() : null;
+                final id = (cal['id'] as num).toInt();
+                if (p == null || (id != p.$1 && id != p.$2)) return null;
+                return OwnerTag(id == p.$1 ? 'me' : 'her');
+              }(),
               value: chosen.contains(cal['id']),
               onChanged:
                   refreshing ||
@@ -167,6 +173,25 @@ extension _Planner on _HomeState {
                       }
                       local['pair'] = chosen.toList();
                     }),
+            ),
+          if (chosen.length == 2 && _pairOwners() != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Compromissos que estão nas duas agendas aparecem uma vez, como "A dois".',
+                      style: TextStyle(color: fgSoft, fontSize: 13.5)),
+                  TextButton.icon(
+                    icon: const Icon(Icons.swap_horiz, size: 18),
+                    label: const Text('Trocar Meu e Dela'),
+                    onPressed: () => r(() {
+                      local['pairMine'] = _pairOwners()!.$2;
+                      _persist();
+                    }),
+                  ),
+                ],
+              ),
             ),
           for (final cal in calendars.where((x) => x['visible'] != true && x['google'] == true))
             ListTile(

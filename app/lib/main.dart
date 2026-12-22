@@ -344,8 +344,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   List<CalEvent> get events {
     if (demo) return demoCache ??= demoEvents();
     final visible = {for (final c in calendars) if (c['visible'] == true) (c['id'] as num).toInt()};
-    return all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId))
+    final list = all.where((e) => visible.contains(e.calendarId) && !hidden.contains(e.calendarId))
         .map((e) => styles.containsKey(e.styleKey) ? e.styled(styles[e.styleKey]!) : e).toList();
+    final pair = _pairOwners(visible);
+    if (pair == null) {
+      for (final e in list) { e.owner = null; }
+      return list;
+    }
+    return markOwners(list, pair.$1, pair.$2);
+  }
+
+  /// As duas agendas da Agenda a dois, na ordem (minha, dela). Nulo se não há duas escolhidas.
+  /// "Minha" é a escolhida em local['pairMine']; sem escolha, a agenda principal da conta.
+  (int, int)? _pairOwners([Set<int>? visible]) {
+    final ids = ((local['pair'] as List?) ?? const []).map((x) => (x as num).toInt()).toList();
+    if (ids.length != 2 || ids[0] == ids[1]) return null;
+    if (visible != null && !ids.every(visible.contains)) return null;
+    int? mine = (local['pairMine'] as num?)?.toInt();
+    if (!ids.contains(mine)) {
+      mine = ids.firstWhere((id) {
+        final c = calendars.where((c) => (c['id'] as num).toInt() == id).firstOrNull;
+        return c != null && c['name'] == c['account'];
+      }, orElse: () => ids[0]);
+    }
+    return (mine!, ids.firstWhere((id) => id != mine));
   }
   List<CalEvent>? demoCache;
 

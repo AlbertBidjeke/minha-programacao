@@ -111,6 +111,8 @@ class CalEvent {
   final int? eventColor;
   late Color color;
   EventStyle appearance=const EventStyle();
+  /// De quem é, quando há duas agendas na Agenda a dois: 'me' (meu), 'her' (dela) ou 'both' (a dois).
+  String? owner;
   String? originalTitle;
   String? originalLocation;
   final EvType? _overrideType;
@@ -273,4 +275,39 @@ abstract final class EventAppearance {
       _=>e.eventColor!=null?prettyColor(e.eventColor!):const Color(0xff792b78),
     };
   }
+}
+
+
+/// Rótulo curto do dono de um compromisso.
+String? ownerLabel(String? owner) => switch (owner) {
+      'me' => 'Meu',
+      'her' => 'Dela',
+      'both' => 'A dois',
+      _ => null,
+    };
+
+/// Marca cada compromisso das duas agendas da Agenda a dois como meu, dela ou a dois.
+/// Um compromisso que está nas duas agendas (mesmo início, fim e título, como um convite
+/// aceito) vira "a dois" e aparece uma vez só. Compromissos de outras agendas ficam sem marca.
+List<CalEvent> markOwners(List<CalEvent> events, int mine, int hers) {
+  String twin(CalEvent e) => '${e.beginMs}|${e.endMs}|${e.title.trim().toLowerCase()}';
+  final hersByKey = <String, CalEvent>{
+    for (final e in events) if (e.calendarId == hers) twin(e): e,
+  };
+  final shared = <String>{
+    for (final e in events) if (e.calendarId == mine && hersByKey.containsKey(twin(e))) twin(e),
+  };
+  final out = <CalEvent>[];
+  for (final e in events) {
+    if (e.calendarId == mine) {
+      e.owner = shared.contains(twin(e)) ? 'both' : 'me';
+    } else if (e.calendarId == hers) {
+      if (shared.contains(twin(e))) continue;
+      e.owner = 'her';
+    } else {
+      e.owner = null;
+    }
+    out.add(e);
+  }
+  return out;
 }

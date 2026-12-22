@@ -14,6 +14,32 @@ import 'design.dart';
 // Cores do tema escolhido (veja look.dart)
 Color get gold => th.accent;
 Color get goldSoft => th.accentSoft;
+
+/// Cor da etiqueta de dono (Meu, Dela, A dois).
+Color ownerColor(String owner) => switch (owner) {
+      'me' => const Color(0xFF2F6FCF),
+      'her' => const Color(0xFFC4457F),
+      _ => const Color(0xFF8A5CC9),
+    };
+
+/// Etiqueta pequena "Meu", "Dela" ou "A dois".
+class OwnerTag extends StatelessWidget {
+  final String owner;
+  const OwnerTag(this.owner, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = ownerColor(owner);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(owner == 'both' ? Icons.favorite : Icons.person, size: 12, color: Colors.white),
+        const SizedBox(width: 4),
+        Text(ownerLabel(owner)!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: .4, color: Colors.white)),
+      ]),
+    );
+  }
+}
 Color get fg => th.fg;
 Color get fgSoft => th.fgSoft;
 Color get fgFaint => th.fgFaint;
@@ -413,7 +439,7 @@ class EventCard extends StatelessWidget {
     final (main, dw) = e.dateLabel();
     if(e.appearance.compact){
       return Material(color:Color.lerp(Colors.white,e.color,.28),borderRadius:BorderRadius.circular(12),child:ListTile(
-      dense:true,onTap:onTap,leading:Icon(e.appearance.favorite?Icons.star:e.type.icon,color:ink),title:Text(e.title,style:const TextStyle(color:ink)),subtitle:Text('$main · $dw',style:const TextStyle(color:ink))));
+      dense:true,onTap:onTap,leading:Icon(e.appearance.favorite?Icons.star:e.type.icon,color:ink),title:Row(children:[if(e.owner!=null)...[OwnerTag(e.owner!),const SizedBox(width:6)],Expanded(child:Text(e.title,style:const TextStyle(color:ink)))]),subtitle:Text('$main · $dw',style:const TextStyle(color:ink))));
     }
     final t = e.type;
     final m = RegExp(r'^(.+?)\s*[–-]\s*(.+)$').firstMatch(e.title);
@@ -497,6 +523,8 @@ class EventCard extends StatelessWidget {
             ),
           ),
         ),
+        if (e.owner != null)
+          Positioned(left: 10, top: -9, child: OwnerTag(e.owner!)),
         if (isNew)
           Positioned(
             right: 8,

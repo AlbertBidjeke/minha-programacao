@@ -211,7 +211,10 @@ class AgendaRow extends StatelessWidget {
   final bool current, conflict;
   final Widget? trailing;
   final VoidCallback? open;
+  /// Etiqueta opcional acima do título (ex.: Meu / Dela / A dois).
+  final Widget? tag;
   const AgendaRow({
+    this.tag,
     super.key,
     required this.time,
     required this.title,
@@ -236,6 +239,7 @@ class AgendaRow extends StatelessWidget {
     final message = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (tag != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: tag!),
         Text(title, style: AppTypography.title),
         if (place?.isNotEmpty == true)
           Text(

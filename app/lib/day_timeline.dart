@@ -314,6 +314,7 @@ class _EventLineState extends State<_EventLine> {
       end: e.allDay ? null : hm(b),
       color: e.color,
       title: widget.featured ? 'Em andamento' : e.title,
+      tag: e.owner == null ? null : OwnerTag(e.owner!),
       place: widget.featured ? null : e.location,
       current: widget.current,
       badge: widget.badge,
