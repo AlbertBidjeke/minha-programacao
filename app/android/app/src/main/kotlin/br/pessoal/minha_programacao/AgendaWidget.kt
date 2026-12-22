@@ -126,7 +126,8 @@ open class AgendaWidget : AppWidgetProvider() {
             val styles = org.json.JSONObject(CalendarReader.prefs(ctx).getString("styles","{}")!!)
             val daily = org.json.JSONObject(CalendarReader.prefs(ctx).getString("daily","{}")!!)
             val (marked, owners) = Owners.apply(loaded, Owners.pair(daily))
-            val active = marked.filter { it.activeOrFuture(today,now) }
+            val who = prefs.optString("who","all")
+            val active = marked.filter { it.activeOrFuture(today,now) && Owners.keep(owners["${it.calendarId}:${it.eventId}"], who) }
             fun style(e: Ev) = styles.optJSONObject("${e.calendarId}:${e.eventId}")
             val travel = active.filter { isTrip(it, style(it)) }
             val evs = when (mode) {

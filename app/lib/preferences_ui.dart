@@ -207,6 +207,26 @@ Future<void> widgetEditor(
                 value: opts[item.key] ?? (item.key == 'location'),
                 onChanged: (v) => refresh(() => opts[item.key] = v),
               ),
+            const Text('De quem'),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final w in const {
+                  'all': 'Todos',
+                  'mine': 'Só os meus',
+                  'hers': 'Só os dela',
+                }.entries)
+                  ChoiceChip(
+                    label: Text(w.value),
+                    selected: (opts['who'] ?? 'all') == w.key,
+                    onSelected: (_) => refresh(() => opts['who'] = w.key),
+                  ),
+              ],
+            ),
+            Text(
+              '"Só os meus" esconde os compromissos Dela e mantém os A dois. Usa as duas agendas escolhidas em Rotina → A dois.',
+              style: TextStyle(fontSize: 13.5, color: fgSoft),
+            ),
             const Text('Agenda'),
             Wrap(
               spacing: 6,

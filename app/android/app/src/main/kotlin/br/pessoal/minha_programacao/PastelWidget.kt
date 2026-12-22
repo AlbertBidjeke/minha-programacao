@@ -87,7 +87,8 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
     private val wide=width>=255*scale
     private val limit=((height-54)/(49*scale)).toInt().coerceIn(1,settings.optInt("limit",4).coerceIn(1,4))
     private val selected=settings.optLong("calendar",-1)
-    private val items by lazy { data.items.filter { selected==-1L || it.calendarId==selected } }
+    private val who=settings.optString("who","all")
+    private val items by lazy { data.items.filter { (selected==-1L || it.calendarId==selected) && Owners.keep(data.owners[it.key()],who) } }
     private fun launch(action: String) = PendingIntent.getActivity(ctx,id,
         Intent(ctx,MainActivity::class.java).setAction("agenda.widget.$action")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),flags)

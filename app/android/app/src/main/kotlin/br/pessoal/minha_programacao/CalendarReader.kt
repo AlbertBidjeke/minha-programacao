@@ -224,6 +224,16 @@ object Owners {
         return out to owners
     }
 
+    /**
+     * Opção "De quem" de cada widget: "mine" esconde só os compromissos Dela;
+     * "hers" mostra só Dela e A dois; qualquer outro valor mostra todos.
+     */
+    fun keep(owner: String?, who: String): Boolean = when (who) {
+        "mine" -> owner != "her"
+        "hers" -> owner == "her" || owner == "both"
+        else -> true
+    }
+
     /** Título com a etiqueta colorida na frente: "Meu · ", "Dela · " ou "♥ A dois · ". */
     fun label(title: String, owner: String?): CharSequence {
         val (tag, color) = when (owner) {
