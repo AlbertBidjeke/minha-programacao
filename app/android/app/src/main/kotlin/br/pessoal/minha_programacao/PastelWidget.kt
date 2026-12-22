@@ -43,10 +43,13 @@ class WidgetData(val ctx: Context) {
     val daily by lazy { JSONObject(prefs.getString("daily","{}")!!) }
     val visible by lazy { CalendarReader.calendars(ctx).filter { it["visible"]==true }
         .map { it["id"] as Long }.toSet() - CalendarReader.hidden(ctx) }
-    val items by lazy {
-        CalendarReader.events(ctx,now-34L*86400000,now+91L*86400000)
-            .filter { it.calendarId in visible }.sortedBy { it.begin }
+    private val marked by lazy {
+        Owners.apply(CalendarReader.events(ctx,now-34L*86400000,now+91L*86400000)
+            .filter { it.calendarId in visible }.sortedBy { it.begin }, Owners.pair(daily))
     }
+    val items: List<Ev> get() = marked.first
+    /** Meu / Dela / A dois por "calendário:evento". */
+    val owners: Map<String,String> get() = marked.second
 }
 
 private fun Ev.on(day: LocalDate) = day in startDate..lastDate
@@ -101,7 +104,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
         row.setTextColor(R.id.note,ink)
         add(row)
     }
-    private fun line(hour:String, glyph:Int, name:String, detail:String, tint:Int,
+    private fun line(hour:String, glyph:Int, name:CharSequence, detail:String, tint:Int,
                      current:Boolean=false, action:PendingIntent=launch("today")) {
         val row=RemoteViews(ctx.packageName,R.layout.daily_line)
         if (current) row.setInt(R.id.band,"setBackgroundResource",if(dark) R.drawable.daily_dark else R.drawable.daily_mint)
@@ -138,7 +141,7 @@ class PastelWidget(private val ctx: Context, private val data: WidgetData,
             else -> ""
         }
         val hour=if(e.allDay) "Dia todo" else Fmt.hm(e.begin)
-        line(hour,R.drawable.agenda_dot,name,listOf(date,info).filter { it.isNotBlank() }.joinToString(" · "),tint,current,
+        line(hour,R.drawable.agenda_dot,Owners.label(name,data.owners[e.key()]),listOf(date,info).filter { it.isNotBlank() }.joinToString(" · "),tint,current,
             launch("day:${maxOf(today,e.startDate)}"))
     }
 

@@ -193,6 +193,52 @@ object CalendarReader {
     }
 }
 
+/* ---------------- Meu / Dela / A dois nos widgets ---------------- */
+object Owners {
+    /** (minha, dela) como o app gravou em "daily"; nulo sem duas agendas escolhidas. */
+    fun pair(daily: org.json.JSONObject): Pair<Long, Long>? {
+        val a = daily.optJSONArray("pairOwners") ?: return null
+        if (a.length() != 2) return null
+        return a.getLong(0) to a.getLong(1)
+    }
+
+    private fun twin(e: Ev) = "${e.begin}|${e.end}|${e.title.trim().lowercase()}"
+
+    /**
+     * Marca cada compromisso das duas agendas como "me", "her" ou "both" (chave calendário:evento).
+     * O que está nas duas agendas (mesmo início, fim e título) fica uma vez só, como "both".
+     */
+    fun apply(list: List<Ev>, pair: Pair<Long, Long>?): Pair<List<Ev>, Map<String, String>> {
+        if (pair == null) return list to emptyMap()
+        val (mine, hers) = pair
+        val hersKeys = list.filter { it.calendarId == hers }.map(::twin).toSet()
+        val shared = list.filter { it.calendarId == mine && twin(it) in hersKeys }.map(::twin).toSet()
+        val owners = mutableMapOf<String, String>()
+        val out = list.filter { e ->
+            when (e.calendarId) {
+                mine -> { owners["${e.calendarId}:${e.eventId}"] = if (twin(e) in shared) "both" else "me"; true }
+                hers -> if (twin(e) in shared) false else { owners["${e.calendarId}:${e.eventId}"] = "her"; true }
+                else -> true
+            }
+        }
+        return out to owners
+    }
+
+    /** Título com a etiqueta colorida na frente: "Meu · ", "Dela · " ou "♥ A dois · ". */
+    fun label(title: String, owner: String?): CharSequence {
+        val (tag, color) = when (owner) {
+            "me" -> "Meu" to 0xFF2F6FCF.toInt()
+            "her" -> "Dela" to 0xFFC4457F.toInt()
+            "both" -> "♥ A dois" to 0xFF8A5CC9.toInt()
+            else -> return title
+        }
+        val s = android.text.SpannableString("$tag · $title")
+        s.setSpan(android.text.style.ForegroundColorSpan(color), 0, tag.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        s.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, tag.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return s
+    }
+}
+
 /* ---------------- textos curtos em português ---------------- */
 object Fmt {
     private val dsem = arrayOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")

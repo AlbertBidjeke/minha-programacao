@@ -123,9 +123,10 @@ open class AgendaWidget : AppWidgetProvider() {
                 return v
             }
 
-            val active = loaded.filter { it.activeOrFuture(today,now) }
             val styles = org.json.JSONObject(CalendarReader.prefs(ctx).getString("styles","{}")!!)
             val daily = org.json.JSONObject(CalendarReader.prefs(ctx).getString("daily","{}")!!)
+            val (marked, owners) = Owners.apply(loaded, Owners.pair(daily))
+            val active = marked.filter { it.activeOrFuture(today,now) }
             fun style(e: Ev) = styles.optJSONObject("${e.calendarId}:${e.eventId}")
             val travel = active.filter { isTrip(it, style(it)) }
             val evs = when (mode) {
@@ -193,7 +194,7 @@ open class AgendaWidget : AppWidgetProvider() {
                 v.setViewVisibility(r[0], View.VISIBLE)
                 v.setInt(r[1], "setColorFilter", if(prefs.optBoolean("private")) accent else WidgetTheme.visible(WidgetTheme.marker(daily,e,style(e)),true))
                 v.setTextColor(r[4], accent)
-                v.setTextViewText(r[2], if (prefs.optBoolean("private")) "Ocupado" else style(e)?.optString("name").orEmpty().ifBlank { e.title })
+                v.setTextViewText(r[2], Owners.label(if (prefs.optBoolean("private")) "Ocupado" else style(e)?.optString("name").orEmpty().ifBlank { e.title }, owners["${e.calendarId}:${e.eventId}"]))
                 v.setTextViewText(r[3], (if (mode=="count" && !e.allDay && e.begin>now && e.startDate==today) "Em cerca de ${(e.begin-now+59999)/60000} min" else Fmt.date(e)) + if (!prefs.optBoolean("private") && prefs.optBoolean("location", true) && style(e)?.optBoolean("hide")!=true && e.location.isNotBlank()) " · ${e.location}" else "")
                 val label = when {
                     mode=="count" && e.startDate>today -> "${java.time.temporal.ChronoUnit.DAYS.between(today,e.startDate)} d"

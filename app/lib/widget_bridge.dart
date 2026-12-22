@@ -44,6 +44,8 @@ extension _WidgetBridge on _HomeState {
     'from': _from,
     'until': _until,
     'pair': local['pair'] ?? [],
+    // (minha, dela) para as etiquetas Meu / Dela / A dois nos widgets
+    'pairOwners': switch (_pairOwners()) { final p? => [p.$1, p.$2], _ => [] },
     'forecast': local['forecast'] ?? {},
   });
 
